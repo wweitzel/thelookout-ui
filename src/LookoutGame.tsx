@@ -200,7 +200,13 @@ function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number
   }
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, step: number) {
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  dir: number,
+  step: number
+) {
   const px = Math.round(x);
   const py = Math.round(y);
   const bob = step % 2 === 0 ? 0 : 1;
@@ -326,7 +332,10 @@ function drawLanterns(ctx: CanvasRenderingContext2D) {
   }
 
   // ground lights near ladder base
-  for (const [col, row] of [[5, 32], [1, 35]]) {
+  for (const [col, row] of [
+    [5, 32],
+    [1, 35],
+  ]) {
     const px = col * TILE;
     const py = row * TILE;
     const g = ctx.createRadialGradient(px + 8, py + 6, 2, px + 8, py + 6, 26);
@@ -443,7 +452,10 @@ function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
   ctx.fill();
   // snow caps (dim)
   ctx.fillStyle = '#9aa8c0';
-  for (const [mx, my] of [[85, 38], [170, 52]]) {
+  for (const [mx, my] of [
+    [85, 38],
+    [170, 52],
+  ]) {
     ctx.beginPath();
     ctx.moveTo(mx - 8, my + 12);
     ctx.lineTo(mx, my);
@@ -528,7 +540,8 @@ export default function LookoutGame() {
     const next = {x: posRef.current.x + dx, y: posRef.current.y + dy};
 
     const npcBlocking = next.x === NPC.x && next.y === NPC.y && !wonRef.current;
-    const tile = (next.x < 0 || next.y < 0 || next.x >= COLS || next.y >= ROWS) ? 2 : MAP[next.y][next.x];
+    const tile =
+      next.x < 0 || next.y < 0 || next.x >= COLS || next.y >= ROWS ? 2 : MAP[next.y][next.x];
     const steppingOffLedge =
       wonRef.current &&
       posRef.current.y <= 5 &&
@@ -555,7 +568,13 @@ export default function LookoutGame() {
       }
     } else {
       // just face direction; bump into NPC can trigger win
-      if (!wonRef.current && dx === 0 && dy === -1 && posRef.current.y === 4 && posRef.current.x === NPC.x) {
+      if (
+        !wonRef.current &&
+        dx === 0 &&
+        dy === -1 &&
+        posRef.current.y === 4 &&
+        posRef.current.x === NPC.x
+      ) {
         wonRef.current = true;
         wonTimeRef.current = performance.now();
       }
@@ -657,7 +676,7 @@ export default function LookoutGame() {
             // if we walked onto an air tile somehow, fall
             const tx = Math.round(target.x / TILE);
             const ty = Math.round(target.y / TILE);
-            const t = (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) ? MAP[ty][tx] : 9;
+            const t = tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS ? MAP[ty][tx] : 9;
             if (phaseRef.current === 'play' && (t === 9 || t === 10) && ty > 6) {
               phaseRef.current = 'falling';
             }
@@ -806,7 +825,10 @@ export default function LookoutGame() {
         <button
           type="button"
           style={btnStyle}
-          onPointerDown={(e) => { e.preventDefault(); pressDir(2); }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            pressDir(2);
+          }}
           onPointerUp={releaseDir}
           onPointerLeave={releaseDir}
           onPointerCancel={releaseDir}
@@ -819,7 +841,10 @@ export default function LookoutGame() {
         <button
           type="button"
           style={btnStyle}
-          onPointerDown={(e) => { e.preventDefault(); pressDir(3); }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            pressDir(3);
+          }}
           onPointerUp={releaseDir}
           onPointerLeave={releaseDir}
           onPointerCancel={releaseDir}
@@ -831,7 +856,10 @@ export default function LookoutGame() {
         <button
           type="button"
           style={btnStyle}
-          onPointerDown={(e) => { e.preventDefault(); pressDir(0); }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            pressDir(0);
+          }}
           onPointerUp={releaseDir}
           onPointerLeave={releaseDir}
           onPointerCancel={releaseDir}
@@ -843,7 +871,10 @@ export default function LookoutGame() {
         <button
           type="button"
           style={btnStyle}
-          onPointerDown={(e) => { e.preventDefault(); pressDir(1); }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            pressDir(1);
+          }}
           onPointerUp={releaseDir}
           onPointerLeave={releaseDir}
           onPointerCancel={releaseDir}
