@@ -11,7 +11,7 @@ type ConnectionState = 'connecting' | 'open' | 'closed' | 'error';
 
 type FallingTimmy = {id: number; left: number; size: number; duration: number; spin: number};
 
-const TIMMY_IMAGE = '/timmy.png';
+const TIMMY_IMAGE = '/timothee-chalamet.png';
 
 export default function ChatRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
