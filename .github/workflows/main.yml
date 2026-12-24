@@ -46,8 +46,24 @@ jobs:
       - run: aws s3 sync build/ s3://www.thelookout.dev --delete
       - name: SPA route fallback (S3 object for direct URL access)
         run: |
-          aws s3 cp build/index.html "s3://www.thelookout.dev/giga-pump" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
-          aws s3 cp build/index.html "s3://www.thelookout.dev/giga-pump/index.html" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
-          aws s3 cp build/index.html "s3://www.thelookout.dev/chat" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
-          aws s3 cp build/index.html "s3://www.thelookout.dev/chat/index.html" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+          make_route() {
+            route="$1"
+            title="$2"
+            desc="$3"
+            full="$title - The Lookout"
+            sed \
+              -e "s|<title>The Lookout</title>|<title>$full</title>|g" \
+              -e "s|<meta name=\"description\" content=\"The Lookout\" />|<meta name=\"description\" content=\"$desc\" />|g" \
+              -e "s|<meta property=\"og:title\" content=\"The Lookout\" />|<meta property=\"og:title\" content=\"$full\" />|g" \
+              -e "s|<meta property=\"og:description\" content=\"The Lookout\" />|<meta property=\"og:description\" content=\"$desc\" />|g" \
+              -e "s|<meta property=\"og:url\" content=\"https://www.thelookout.dev/\" />|<meta property=\"og:url\" content=\"https://www.thelookout.dev/$route\" />|g" \
+              -e "s|<meta name=\"twitter:title\" content=\"The Lookout\" />|<meta name=\"twitter:title\" content=\"$full\" />|g" \
+              -e "s|<meta name=\"twitter:description\" content=\"The Lookout\" />|<meta name=\"twitter:description\" content=\"$desc\" />|g" \
+              build/index.html > "build/$route.html"
+            aws s3 cp "build/$route.html" "s3://www.thelookout.dev/$route" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+            aws s3 cp "build/$route.html" "s3://www.thelookout.dev/$route/index.html" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+          }
+          make_route "giga-pump" "S\&P 500 Giga Pump Monitor" "S\&P 500 Giga Pump Monitor on The Lookout"
+          make_route "chat" "Chat Room" "Chat Room on The Lookout"
+          make_route "metronome" "Danny DeVito Metronome" "Danny DeVito Metronome on The Lookout\"
       - run: aws cloudfront create-invalidation --distribution-id E23GZG6S0JJLSV --paths "/*"
