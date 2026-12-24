@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {Link} from 'react-router-dom';
 
 type ChatMessage = {
   name: string;
@@ -112,6 +113,9 @@ export default function ChatRoom() {
         fontFamily: 'system-ui, sans-serif',
       }}
     >
+      <p style={{margin: '0 0 16px', textAlign: 'left'}}>
+        <Link to="/">← The Lookout</Link>
+      </p>
       <style>{`
         .chat-input::placeholder { color: #9ca3af; opacity: 1; }
         .timmy-fall {

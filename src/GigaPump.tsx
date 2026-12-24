@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {Link} from 'react-router-dom';
 
 type MarketState =
   | {status: 'loading'}
@@ -104,6 +105,9 @@ export default function GigaPump() {
         fontFamily: 'system-ui, sans-serif',
       }}
     >
+      <p style={{margin: '0 0 16px', textAlign: 'left'}}>
+        <Link to="/">← The Lookout</Link>
+      </p>
       <p
         style={{
           marginBottom: 8,

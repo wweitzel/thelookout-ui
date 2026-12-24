@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {Link} from 'react-router-dom';
 
 const MIN_BPM = 30;
 const MAX_BPM = 240;
@@ -147,6 +148,9 @@ export default function Metronome() {
         fontFamily: 'system-ui, sans-serif',
       }}
     >
+      <p style={{margin: '0 0 16px', textAlign: 'left'}}>
+        <Link to="/">← The Lookout</Link>
+      </p>
       <h1 style={{fontSize: 'clamp(2rem, 6vw, 3.5rem)', margin: '0 0 12px'}}>
         Danny DeVito Metronome
       </h1>
