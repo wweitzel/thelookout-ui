@@ -1,7 +1,85 @@
-import {render} from '@testing-library/react';
-import {test} from 'vitest';
+import {cleanup, render, screen} from '@testing-library/react';
+import {MemoryRouter, Route, Routes} from 'react-router-dom';
+import {afterEach, expect, test, vi} from 'vitest';
 import App from './App';
+import GigaPump from './GigaPump';
 
-test('renders the app with no errors', () => {
-  render(<App />);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test('renders home link to giga pump page', () => {
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<App />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('heading', {name: 'The Lookout'})).toBeTruthy();
+  expect(screen.getByRole('link', {name: /giga pump monitor/i})).toBeTruthy();
+});
+
+test('shows giga pump when S&P 500 is up more than 0.5%', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      chart: {
+        result: [
+          {
+            meta: {
+              symbol: '^GSPC',
+              regularMarketPrice: 5000,
+              regularMarketChangePercent: 0.82,
+              regularMarketTime: 1700000000,
+            },
+          },
+        ],
+      },
+    }),
+  } as Response);
+
+  render(
+    <MemoryRouter initialEntries={['/giga-pump']}>
+      <Routes>
+        <Route path="/giga-pump" element={<GigaPump />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByText('YES. GIGA PUMP.')).toBeTruthy();
+  expect(screen.getByAltText('Danny DeVito giving a thumbs up')).toBeTruthy();
+  expect(screen.getByText('+0.82%')).toBeTruthy();
+});
+
+test('shows no giga pump when S&P 500 is up 0.5% or less', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      chart: {
+        result: [
+          {
+            meta: {
+              symbol: '^GSPC',
+              regularMarketPrice: 5000,
+              regularMarketChangePercent: 0.5,
+              regularMarketTime: 1700000000,
+            },
+          },
+        ],
+      },
+    }),
+  } as Response);
+
+  render(
+    <MemoryRouter initialEntries={['/giga-pump']}>
+      <Routes>
+        <Route path="/giga-pump" element={<GigaPump />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByText('No giga pump.')).toBeTruthy();
+  expect(screen.queryByAltText('Danny DeVito giving a thumbs up')).toBeNull();
 });
