@@ -18,32 +18,49 @@ export default function ChatRoom() {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    const ws = new WebSocket(CHAT_WS_URL);
-    wsRef.current = ws;
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    let retryTimer: number | null = null;
 
-    ws.onopen = () => {
-      setConnectionState('open');
+    const connect = () => {
+      if (cancelled) return;
+      setConnectionState('connecting');
+      ws = new WebSocket(CHAT_WS_URL);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (cancelled) return;
+        setConnectionState('open');
+        setMessages([]);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data as string) as ChatMessage;
+          setMessages((prev) => [...prev, data]);
+        } catch {
+          // ignore malformed messages
+        }
+      };
+
+      ws.onerror = () => {
+        if (cancelled) return;
+        setConnectionState('error');
+      };
+
+      ws.onclose = () => {
+        if (cancelled) return;
+        setConnectionState('closed');
+        retryTimer = window.setTimeout(connect, 2000);
+      };
     };
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data as string) as ChatMessage;
-        setMessages((prev) => [...prev, data]);
-      } catch {
-        // ignore malformed messages
-      }
-    };
-
-    ws.onerror = () => {
-      setConnectionState('error');
-    };
-
-    ws.onclose = () => {
-      setConnectionState('closed');
-    };
+    connect();
 
     return () => {
-      ws.close();
+      cancelled = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      ws?.close();
     };
   }, []);
 
