@@ -21,6 +21,7 @@ test('renders home link to giga pump page', () => {
   expect(screen.getByRole('heading', {name: 'The Lookout'})).toBeTruthy();
   expect(screen.getByRole('link', {name: /giga pump monitor/i})).toBeTruthy();
   expect(screen.getByRole('link', {name: /metronome/i})).toBeTruthy();
+  expect(screen.getByRole('link', {name: /chat room/i})).toBeTruthy();
 });
 
 test('renders metronome with configurable bpm', () => {

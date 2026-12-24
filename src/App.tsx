@@ -8,6 +8,7 @@ export default function App() {
       <div style={{marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12}}>
         <Link to="/giga-pump">S&amp;P 500 Giga Pump monitor →</Link>
         <Link to="/metronome">Danny DeVito Metronome →</Link>
+        <Link to="/chat">Chat Room →</Link>
       </div>
     </main>
   );
