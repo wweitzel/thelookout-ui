@@ -15,66 +15,42 @@ type MarketState =
 const GIGA_PUMP_THRESHOLD = 0.5;
 const THUMBS_UP_GIF = 'https://media.giphy.com/media/111ebonMs90YLu/giphy.gif';
 
-const MARKET_DATA_URLS = [
-  '/api/sp500',
-  'https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=2d',
-  'https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=2d',
-  'https://api.allorigins.win/raw?url=' +
-    encodeURIComponent(
-      'https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=2d'
-    ),
-];
-
-type ChartResponse = {
-  chart?: {
-    result?: Array<{
-      meta?: {
-        symbol?: string;
-        regularMarketPrice?: number;
-        regularMarketChangePercent?: number;
-        regularMarketTime?: number;
-        chartPreviousClose?: number;
-      };
-    }>;
-    error?: {description?: string} | null;
-  };
+type MarketData = {
+  symbol?: string;
+  price?: number | null;
+  changePercent?: number;
+  asOf?: number | string | null;
+  fetchedAt?: string;
 };
 
-function parseMarketData(data: ChartResponse): Omit<MarketState & {status: 'ready'}, 'status'> {
-  const err = data.chart?.error?.description;
-  if (err) throw new Error(err);
-
-  const meta = data.chart?.result?.[0]?.meta;
-  if (!meta) throw new Error('No market data returned.');
-
-  let changePercent = meta.regularMarketChangePercent;
-  if (
-    typeof changePercent !== 'number' &&
-    typeof meta.regularMarketPrice === 'number' &&
-    typeof meta.chartPreviousClose === 'number'
-  ) {
-    changePercent =
-      ((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 100;
-  }
+function parseMarketData(data: MarketData): Omit<MarketState & {status: 'ready'}, 'status'> {
+  const changePercent = data.changePercent;
   if (typeof changePercent !== 'number' || !Number.isFinite(changePercent)) {
     throw new Error("Could not determine today's S&P 500 change.");
   }
 
-  const asOf = meta.regularMarketTime
-    ? new Date(meta.regularMarketTime * 1000).toLocaleString('en-US', {
-        timeZone: 'America/New_York',
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }) + ' ET'
-    : new Date().toLocaleString('en-US', {
-        timeZone: 'America/New_York',
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }) + ' ET';
+  let asOfDate: Date | null = null;
+  if (typeof data.asOf === 'number' && Number.isFinite(data.asOf)) {
+    // Yahoo-style epoch seconds; also tolerate milliseconds.
+    asOfDate = new Date(data.asOf > 10_000_000_000 ? data.asOf : data.asOf * 1000);
+  } else if (typeof data.asOf === 'string') {
+    const parsed = new Date(data.asOf);
+    if (!Number.isNaN(parsed.getTime())) asOfDate = parsed;
+  } else if (typeof data.fetchedAt === 'string') {
+    const parsed = new Date(data.fetchedAt);
+    if (!Number.isNaN(parsed.getTime())) asOfDate = parsed;
+  }
+
+  const asOf =
+    (asOfDate ?? new Date()).toLocaleString('en-US', {
+      timeZone: 'America/New_York',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }) + ' ET';
 
   return {
-    symbol: meta.symbol ?? '^GSPC',
-    price: typeof meta.regularMarketPrice === 'number' ? meta.regularMarketPrice : NaN,
+    symbol: data.symbol ?? '^GSPC',
+    price: typeof data.price === 'number' ? data.price : NaN,
     changePercent,
     isGigaPump: changePercent > GIGA_PUMP_THRESHOLD,
     asOf,
@@ -82,22 +58,12 @@ function parseMarketData(data: ChartResponse): Omit<MarketState & {status: 'read
 }
 
 async function fetchSp500Change(): Promise<Omit<MarketState & {status: 'ready'}, 'status'>> {
-  let lastError: unknown;
-
-  for (const url of MARKET_DATA_URLS) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`Market data request failed (${res.status})`);
-      }
-      const data = (await res.json()) as ChartResponse;
-      return parseMarketData(data);
-    } catch (error) {
-      lastError = error;
-    }
+  const res = await fetch('/sp500.json', {cache: 'no-store'});
+  if (!res.ok) {
+    throw new Error(`Market data request failed (${res.status})`);
   }
-
-  throw lastError instanceof Error ? lastError : new Error('Failed to load market data.');
+  const data = (await res.json()) as MarketData;
+  return parseMarketData(data);
 }
 
 function formatPercent(value: number): string {

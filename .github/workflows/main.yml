@@ -5,6 +5,10 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    # Refresh market data on weekdays (UTC hours cover US market hours; extra runs are harmless).
+    - cron: '5,35 13-21 * * 1-5'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -17,6 +21,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node scripts/fetch-sp500.mjs public/sp500.json
       - run: npm run check-format
       - run: npm run lint --if-present
       - run: npm run build
@@ -29,7 +34,7 @@ jobs:
   deploy:
     name: Deploy
     needs: build
-    if: github.event_name == 'push' && github.ref_name == 'main'
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

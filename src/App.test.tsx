@@ -25,18 +25,10 @@ test('shows giga pump when S&P 500 is up more than 0.5%', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: async () => ({
-      chart: {
-        result: [
-          {
-            meta: {
-              symbol: '^GSPC',
-              regularMarketPrice: 5000,
-              regularMarketChangePercent: 0.82,
-              regularMarketTime: 1700000000,
-            },
-          },
-        ],
-      },
+      symbol: '^GSPC',
+      price: 5000,
+      changePercent: 0.82,
+      asOf: 1700000000,
     }),
   } as Response);
 
@@ -57,18 +49,10 @@ test('shows no giga pump when S&P 500 is up 0.5% or less', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: async () => ({
-      chart: {
-        result: [
-          {
-            meta: {
-              symbol: '^GSPC',
-              regularMarketPrice: 5000,
-              regularMarketChangePercent: 0.5,
-              regularMarketTime: 1700000000,
-            },
-          },
-        ],
-      },
+      symbol: '^GSPC',
+      price: 5000,
+      changePercent: 0.5,
+      asOf: 1700000000,
     }),
   } as Response);
 
