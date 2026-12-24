@@ -22,6 +22,12 @@ export default function ChatRoom() {
   const [timmys, setTimmys] = useState<FallingTimmy[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
   const timmyIdRef = useRef(0);
+  const messagesBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const box = messagesBoxRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [messages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +152,7 @@ export default function ChatRoom() {
       <p style={{marginTop: 0, color: '#374151'}}>Join the room and say hi.</p>
 
       <div
+        ref={messagesBoxRef}
         style={{
           maxWidth: 520,
           margin: '32px auto',
@@ -154,7 +161,8 @@ export default function ChatRoom() {
           background: '#1f2937',
           border: '1px solid #374151',
           borderRadius: 12,
-          minHeight: 200,
+          height: 320,
+          overflowY: 'auto',
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
           fontSize: 14,
           color: '#f9fafb',
