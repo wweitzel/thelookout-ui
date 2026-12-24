@@ -9,9 +9,9 @@ const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8182/ws'
 
 type ConnectionState = 'connecting' | 'open' | 'closed' | 'error';
 
-type FallingTimmy = {id: number; left: number};
+type FallingTimmy = {id: number; left: number; size: number; duration: number; spin: number};
 
-const TIMMY_IMAGE = 'https://assets.stickpng.com/images/65576c351585540fe9841a59.png';
+const TIMMY_IMAGE = '/timmy.png';
 
 export default function ChatRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -46,8 +46,11 @@ export default function ChatRoom() {
           setMessages((prev) => [...prev, data]);
           if (/\btimmy\b/i.test(data.text)) {
             const id = timmyIdRef.current++;
-            const left = 10 + Math.random() * 60;
-            setTimmys((prev) => [...prev, {id, left}]);
+            const left = -5 + Math.random() * 85;
+            const size = 100 + Math.random() * 140;
+            const duration = 3 + Math.random() * 3;
+            const spin = (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 540);
+            setTimmys((prev) => [...prev, {id, left, size, duration, spin}]);
           }
         } catch {
           // ignore malformed messages
@@ -107,19 +110,20 @@ export default function ChatRoom() {
         .chat-input::placeholder { color: #9ca3af; opacity: 1; }
         .timmy-fall {
           position: fixed;
-          top: -260px;
-          width: min(180px, 36vw);
+          top: -280px;
           height: auto;
           z-index: 9999;
           pointer-events: none;
-          animation: timmy-drop 4s linear forwards;
+          animation-name: timmy-drop;
+          animation-timing-function: linear;
+          animation-fill-mode: forwards;
         }
         @keyframes timmy-drop {
           0% {
             transform: translateY(0) rotate(0deg);
           }
           100% {
-            transform: translateY(calc(100vh + 320px)) rotate(360deg);
+            transform: translateY(calc(100vh + 360px)) rotate(var(--timmy-spin, 360deg));
           }
         }
       `}</style>
@@ -129,7 +133,12 @@ export default function ChatRoom() {
           src={TIMMY_IMAGE}
           alt="Timothy Chalamet"
           className="timmy-fall"
-          style={{left: `${t.left}%`}}
+          style={{
+            left: `${t.left}%`,
+            width: `${t.size}px`,
+            animationDuration: `${t.duration}s`,
+            ['--timmy-spin' as string]: `${t.spin}deg`,
+          }}
           onAnimationEnd={() => setTimmys((prev) => prev.filter((x) => x.id !== t.id))}
         />
       ))}
