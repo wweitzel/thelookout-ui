@@ -9,13 +9,19 @@ const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8182/ws'
 
 type ConnectionState = 'connecting' | 'open' | 'closed' | 'error';
 
+type FallingTimmy = {id: number; left: number};
+
+const TIMMY_IMAGE = 'https://image.tmdb.org/t/p/w300/BE2sdjpgsa2rNTFa66f7upkaOP.jpg';
+
 export default function ChatRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [name, setName] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
+  const [timmys, setTimmys] = useState<FallingTimmy[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
+  const timmyIdRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +44,11 @@ export default function ChatRoom() {
         try {
           const data = JSON.parse(event.data as string) as ChatMessage;
           setMessages((prev) => [...prev, data]);
+          if (/\btimmy\b/i.test(data.text)) {
+            const id = timmyIdRef.current++;
+            const left = 10 + Math.random() * 60;
+            setTimmys((prev) => [...prev, {id, left}]);
+          }
         } catch {
           // ignore malformed messages
         }
@@ -94,7 +105,38 @@ export default function ChatRoom() {
     >
       <style>{`
         .chat-input::placeholder { color: #9ca3af; opacity: 1; }
+        .timmy-fall {
+          position: fixed;
+          top: -220px;
+          width: min(140px, 28vw);
+          border-radius: 10px;
+          z-index: 9999;
+          pointer-events: none;
+          animation: timmy-drop 3.2s ease-in forwards;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+        }
+        @keyframes timmy-drop {
+          0%   { transform: translateY(0) rotate(-6deg); }
+          18%  { transform: translateY(68vh) rotate(4deg); }
+          28%  { transform: translateY(38vh) rotate(-3deg); }
+          40%  { transform: translateY(68vh) rotate(3deg); }
+          50%  { transform: translateY(48vh) rotate(-2deg); }
+          60%  { transform: translateY(68vh) rotate(2deg); }
+          68%  { transform: translateY(56vh) rotate(-1deg); }
+          76%  { transform: translateY(68vh) rotate(1deg); }
+          100% { transform: translateY(130vh) rotate(8deg); }
+        }
       `}</style>
+      {timmys.map((t) => (
+        <img
+          key={t.id}
+          src={TIMMY_IMAGE}
+          alt="Timothy Chalamet"
+          className="timmy-fall"
+          style={{left: `${t.left}%`}}
+          onAnimationEnd={() => setTimmys((prev) => prev.filter((x) => x.id !== t.id))}
+        />
+      ))}
       <h1 style={{fontSize: 'clamp(2rem, 6vw, 3.5rem)', margin: '0 0 12px'}}>Chat Room</h1>
       <p style={{marginTop: 0, color: '#374151'}}>Join the room and say hi.</p>
 
