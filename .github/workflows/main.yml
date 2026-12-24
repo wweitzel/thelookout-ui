@@ -47,4 +47,8 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
       - run: aws s3 sync build/ s3://www.thelookout.dev --delete
+      - name: SPA route fallback (S3 object for direct URL access)
+        run: |
+          aws s3 cp build/index.html "s3://www.thelookout.dev/giga-pump" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+          aws s3 cp build/index.html "s3://www.thelookout.dev/giga-pump/index.html" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
       - run: aws cloudfront create-invalidation --distribution-id E23GZG6S0JJLSV --paths "/*"
