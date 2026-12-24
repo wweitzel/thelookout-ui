@@ -351,16 +351,15 @@ function drawLanterns(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function drawSpeechBubble(ctx: CanvasRenderingContext2D, npc: Pos) {
+function drawSpeechBubble(ctx: CanvasRenderingContext2D, npc: Pos, text: string) {
   const px = npc.x * TILE;
   const py = npc.y * TILE;
-  const text = 'You made it!';
-  ctx.font = 'bold 8px monospace';
+  ctx.font = 'bold 6px monospace';
   const textW = Math.ceil(ctx.measureText(text).width);
-  const bw = textW + 10;
-  const bh = 14;
-  const bx = px + 8 - bw / 2;
-  const by = py - 18;
+  const bw = textW + 8;
+  const bh = 12;
+  const bx = Math.max(2, Math.min(px + 8 - bw / 2, VW - bw - 2));
+  const by = py - 16;
 
   // bubble
   ctx.fillStyle = '#f8f8f0';
@@ -369,28 +368,29 @@ function drawSpeechBubble(ctx: CanvasRenderingContext2D, npc: Pos) {
   ctx.lineWidth = 1;
   ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
   // tail
+  const tx = Math.max(bx + 4, Math.min(px + 8, bx + bw - 6));
   ctx.fillStyle = '#f8f8f0';
   ctx.beginPath();
-  ctx.moveTo(px + 6, by + bh);
-  ctx.lineTo(px + 9, by + bh + 4);
-  ctx.lineTo(px + 12, by + bh);
+  ctx.moveTo(tx - 3, by + bh);
+  ctx.lineTo(tx, by + bh + 4);
+  ctx.lineTo(tx + 3, by + bh);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = '#2a2a2a';
   ctx.beginPath();
-  ctx.moveTo(px + 6, by + bh);
-  ctx.lineTo(px + 9, by + bh + 4);
-  ctx.lineTo(px + 12, by + bh);
+  ctx.moveTo(tx - 3, by + bh);
+  ctx.lineTo(tx, by + bh + 4);
+  ctx.lineTo(tx + 3, by + bh);
   ctx.stroke();
   // cover tail top line
   ctx.fillStyle = '#f8f8f0';
-  ctx.fillRect(px + 6.5, by + bh - 1, 5, 2);
+  ctx.fillRect(tx - 2.5, by + bh - 1, 5, 2);
 
   // text
   ctx.fillStyle = '#1f2937';
-  ctx.font = 'bold 8px monospace';
+  ctx.font = 'bold 6px monospace';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, bx + 5, by + bh / 2 + 0.5);
+  ctx.fillText(text, bx + 4, by + bh / 2 + 0.5);
 }
 
 function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
@@ -489,10 +489,25 @@ export default function LookoutGame() {
   const dirRef = useRef(0); // 0 down,1 right,2 up,3 left
   const stepRef = useRef(0);
   const wonRef = useRef(false);
+  const wonTimeRef = useRef<number | null>(null);
+  const phaseRef = useRef<'play' | 'falling' | 'dead'>('play');
   const heldKeysRef = useRef<Set<string>>(new Set());
   const heldDirRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
+
+  const resetGame = () => {
+    posRef.current = {...SPAWN};
+    visualRef.current = {x: SPAWN.x * TILE, y: SPAWN.y * TILE};
+    targetRef.current = null;
+    dirRef.current = 0;
+    stepRef.current = 0;
+    wonRef.current = false;
+    wonTimeRef.current = null;
+    phaseRef.current = 'play';
+    heldKeysRef.current.clear();
+    heldDirRef.current = null;
+  };
 
   const getHeldDirection = () => {
     if (heldDirRef.current !== null) return heldDirRef.current;
@@ -506,22 +521,43 @@ export default function LookoutGame() {
 
   const tryStartMove = (dir: number) => {
     if (targetRef.current) return;
+    if (phaseRef.current !== 'play') return;
     dirRef.current = dir;
     const dx = dir === 1 ? 1 : dir === 3 ? -1 : 0;
     const dy = dir === 0 ? 1 : dir === 2 ? -1 : 0;
     const next = {x: posRef.current.x + dx, y: posRef.current.y + dy};
-    if (!isSolid(next.x, next.y) && !(next.x === NPC.x && next.y === NPC.y)) {
+
+    const npcBlocking = next.x === NPC.x && next.y === NPC.y && !wonRef.current;
+    const tile = (next.x < 0 || next.y < 0 || next.x >= COLS || next.y >= ROWS) ? 2 : MAP[next.y][next.x];
+    const steppingOffLedge =
+      wonRef.current &&
+      posRef.current.y <= 5 &&
+      posRef.current.x >= 5 &&
+      next.x >= 6 &&
+      (tile === 9 || tile === 10);
+
+    if (steppingOffLedge) {
+      stepRef.current += 1;
+      posRef.current = next;
+      targetRef.current = {x: next.x * TILE, y: next.y * TILE};
+      phaseRef.current = 'falling';
+      return;
+    }
+
+    if (!isSolid(next.x, next.y) && !npcBlocking) {
       stepRef.current += 1;
       posRef.current = next;
       targetRef.current = {x: next.x * TILE, y: next.y * TILE};
 
-      if (next.x >= 2 && next.x <= 6 && next.y <= 5) {
+      if (!wonRef.current && next.x >= 2 && next.x <= 6 && next.y <= 5) {
         wonRef.current = true;
+        wonTimeRef.current = performance.now();
       }
     } else {
       // just face direction; bump into NPC can trigger win
-      if (dx === 0 && dy === -1 && posRef.current.y === 4 && posRef.current.x === NPC.x) {
+      if (!wonRef.current && dx === 0 && dy === -1 && posRef.current.y === 4 && posRef.current.x === NPC.x) {
         wonRef.current = true;
+        wonTimeRef.current = performance.now();
       }
     }
   };
@@ -531,7 +567,7 @@ export default function LookoutGame() {
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
-    const draw = () => {
+    const draw = (time: number) => {
       const v = visualRef.current;
       const camX = Math.max(0, Math.min(v.x - VW / 2 + TILE / 2, MAP_W - VW));
       const camY = Math.max(0, Math.min(v.y - VH / 2 + TILE / 2, MAP_H - VH));
@@ -552,8 +588,27 @@ export default function LookoutGame() {
       drawLanterns(ctx);
       drawNPC(ctx, NPC.x, NPC.y);
       drawPlayer(ctx, v.x, v.y, dirRef.current, stepRef.current);
-      if (wonRef.current) drawSpeechBubble(ctx, NPC);
+      if (wonRef.current && phaseRef.current !== 'dead') {
+        const saidAt = wonTimeRef.current ?? time;
+        const msg = time - saidAt > 1800 ? 'you can jump off if you want' : 'You made it!';
+        drawSpeechBubble(ctx, NPC, msg);
+      }
       ctx.restore();
+
+      if (phaseRef.current === 'dead') {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(0, 0, VW, VH);
+        ctx.fillStyle = '#f3e7d3';
+        ctx.font = 'bold 14px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('You died', VW / 2, VH / 2 - 8);
+        ctx.font = '10px "Courier New", monospace';
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillText('Tap or press any key to restart', VW / 2, VH / 2 + 12);
+        ctx.textAlign = 'start';
+        ctx.textBaseline = 'alphabetic';
+      }
     };
 
     const tick = (time: number) => {
@@ -561,28 +616,63 @@ export default function LookoutGame() {
       const dt = Math.min(time - lastTimeRef.current, 50);
       lastTimeRef.current = time;
 
-      const speed = 0.11; // pixels per ms
-      const target = targetRef.current;
-      if (target) {
-        const v = visualRef.current;
-        const dx = target.x - v.x;
-        const dy = target.y - v.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        const step = speed * dt;
-        if (dist <= step || dist === 0) {
-          visualRef.current = {x: target.x, y: target.y};
-          targetRef.current = null;
+      if (phaseRef.current === 'falling') {
+        const target = targetRef.current;
+        if (target) {
+          // finish stepping off the ledge first
+          const v = visualRef.current;
+          const dx = target.x - v.x;
+          const dy = target.y - v.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const step = 0.11 * dt;
+          if (dist <= step || dist === 0) {
+            visualRef.current = {x: target.x, y: target.y};
+            targetRef.current = null;
+          } else {
+            visualRef.current = {x: v.x + (dx / dist) * step, y: v.y + (dy / dist) * step};
+          }
         } else {
-          visualRef.current = {x: v.x + (dx / dist) * step, y: v.y + (dy / dist) * step};
+          // fall straight down
+          const v = visualRef.current;
+          v.y += 0.28 * dt;
+          // ground landing around row 31/32
+          const groundY = 31 * TILE;
+          if (v.y >= groundY) {
+            v.y = groundY;
+            phaseRef.current = 'dead';
+          }
+        }
+      } else {
+        const speed = 0.11; // pixels per ms
+        const target = targetRef.current;
+        if (target) {
+          const v = visualRef.current;
+          const dx = target.x - v.x;
+          const dy = target.y - v.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const step = speed * dt;
+          if (dist <= step || dist === 0) {
+            visualRef.current = {x: target.x, y: target.y};
+            targetRef.current = null;
+            // if we walked onto an air tile somehow, fall
+            const tx = Math.round(target.x / TILE);
+            const ty = Math.round(target.y / TILE);
+            const t = (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) ? MAP[ty][tx] : 9;
+            if (phaseRef.current === 'play' && (t === 9 || t === 10) && ty > 6) {
+              phaseRef.current = 'falling';
+            }
+          } else {
+            visualRef.current = {x: v.x + (dx / dist) * step, y: v.y + (dy / dist) * step};
+          }
+        }
+
+        if (!targetRef.current && phaseRef.current === 'play') {
+          const dir = getHeldDirection();
+          if (dir !== null) tryStartMove(dir);
         }
       }
 
-      if (!targetRef.current) {
-        const dir = getHeldDirection();
-        if (dir !== null) tryStartMove(dir);
-      }
-
-      draw();
+      draw(time);
       rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -594,6 +684,11 @@ export default function LookoutGame() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (phaseRef.current === 'dead') {
+        e.preventDefault();
+        resetGame();
+        return;
+      }
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
         e.preventDefault();
@@ -612,6 +707,10 @@ export default function LookoutGame() {
   }, []);
 
   const pressDir = (dir: number) => {
+    if (phaseRef.current === 'dead') {
+      resetGame();
+      return;
+    }
     heldDirRef.current = dir;
   };
   const releaseDir = () => {
@@ -635,6 +734,9 @@ export default function LookoutGame() {
 
   return (
     <main
+      onPointerDown={() => {
+        if (phaseRef.current === 'dead') resetGame();
+      }}
       style={{
         minHeight: '100dvh',
         margin: 0,
