@@ -3,6 +3,7 @@ import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {afterEach, expect, test, vi} from 'vitest';
 import App from './App';
 import GigaPump from './GigaPump';
+import Metronome from './Metronome';
 
 afterEach(() => {
   cleanup();
@@ -19,6 +20,21 @@ test('renders home link to giga pump page', () => {
   );
   expect(screen.getByRole('heading', {name: 'The Lookout'})).toBeTruthy();
   expect(screen.getByRole('link', {name: /giga pump monitor/i})).toBeTruthy();
+  expect(screen.getByRole('link', {name: /metronome/i})).toBeTruthy();
+});
+
+test('renders metronome with configurable bpm', () => {
+  render(
+    <MemoryRouter initialEntries={['/metronome']}>
+      <Routes>
+        <Route path="/metronome" element={<Metronome />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('heading', {name: 'Danny DeVito Metronome'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Start'})).toBeTruthy();
+  expect(screen.getByRole('slider', {name: /beats per minute/i})).toBeTruthy();
+  expect(screen.getByAltText(/danny devito swinging/i)).toBeTruthy();
 });
 
 test('shows giga pump when S&P 500 is up more than 0.5%', async () => {

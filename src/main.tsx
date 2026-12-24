@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {BrowserRouter, Navigate, Route, Routes} from 'react-router-dom';
 import App from './App.tsx';
 import GigaPump from './GigaPump.tsx';
+import Metronome from './Metronome.tsx';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -12,6 +13,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<App />} />
         <Route path="/giga-pump" element={<GigaPump />} />
         <Route path="/giga pump" element={<GigaPump />} />
+        <Route path="/metronome" element={<Metronome />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
