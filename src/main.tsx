@@ -2,10 +2,10 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter, Navigate, Route, Routes} from 'react-router-dom';
 import App from './App.tsx';
-import GigaPump from './GigaPump.tsx';
-import Metronome from './Metronome.tsx';
 import ChatRoom from './ChatRoom.tsx';
+import GigaPump from './GigaPump.tsx';
 import './index.css';
+import Metronome from './Metronome.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

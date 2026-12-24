@@ -5,17 +5,26 @@ type ChatMessage = {
   text: string;
 };
 
-const CHAT_WS_URL =
-  import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8182/ws';
+const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8182/ws';
+
+type ConnectionState = 'connecting' | 'open' | 'closed' | 'error';
 
 export default function ChatRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const [name, setName] = useState<string | null>(null);
+  const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     const ws = new WebSocket(CHAT_WS_URL);
     wsRef.current = ws;
+
+    ws.onopen = () => {
+      setConnectionState('open');
+    };
+
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data as string) as ChatMessage;
@@ -24,15 +33,34 @@ export default function ChatRoom() {
         // ignore malformed messages
       }
     };
+
+    ws.onerror = () => {
+      setConnectionState('error');
+    };
+
+    ws.onclose = () => {
+      setConnectionState('closed');
+    };
+
     return () => {
       ws.close();
     };
   }, []);
 
+  const join = () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed) return;
+    setName(trimmed);
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({name: 'System', text: `${trimmed} joined the chat.`}));
+    }
+  };
+
   const send = () => {
     const text = draft.trim();
-    if (!text) return;
-    const msg: ChatMessage = {name: 'You', text};
+    if (!text || !name) return;
+    const msg: ChatMessage = {name, text};
     wsRef.current?.send(JSON.stringify(msg));
     setDraft('');
   };
@@ -47,6 +75,9 @@ export default function ChatRoom() {
         fontFamily: 'system-ui, sans-serif',
       }}
     >
+      <style>{`
+        .chat-input::placeholder { color: #9ca3af; opacity: 1; }
+      `}</style>
       <h1 style={{fontSize: 'clamp(2rem, 6vw, 3.5rem)', margin: '0 0 12px'}}>Chat Room</h1>
       <p style={{marginTop: 0, color: '#374151'}}>Join the room and say hi.</p>
 
@@ -56,14 +87,24 @@ export default function ChatRoom() {
           margin: '32px auto',
           padding: '16px 20px',
           textAlign: 'left',
-          background: '#f9fafb',
-          border: '1px solid #e5e7eb',
+          background: '#1f2937',
+          border: '1px solid #374151',
           borderRadius: 12,
           minHeight: 200,
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
           fontSize: 14,
+          color: '#f9fafb',
         }}
       >
+        {connectionState !== 'open' && (
+          <p style={{color: '#d1d5db'}}>
+            Connection: {connectionState}
+            {connectionState === 'connecting' ? ' (connecting…)' : ''}
+          </p>
+        )}
+        {messages.length === 0 && connectionState === 'open' && (
+          <p style={{color: '#9ca3af'}}>No messages yet.</p>
+        )}
         {messages.map((m, i) => (
           <div key={i}>
             <strong>{m.name}:</strong> {m.text}
@@ -71,41 +112,107 @@ export default function ChatRoom() {
         ))}
       </div>
 
-      <div style={{marginTop: 24, display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap'}}>
-        <input
-          type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') send();
-          }}
-          placeholder="Type a message..."
-          style={{
-            width: 'min(100%, 320px)',
-            padding: '8px 12px',
-            fontSize: 16,
-            border: '1px solid #d1d5db',
-            borderRadius: 8,
-            color: '#111827',
-          }}
-        />
-        <button
-          type="button"
-          onClick={send}
-          style={{
-            padding: '8px 20px',
-            fontSize: 16,
-            fontWeight: 700,
-            color: '#ffffff',
-            background: '#137a3a',
-            border: 'none',
-            borderRadius: 8,
-            cursor: 'pointer',
-          }}
-        >
-          Send
-        </button>
-      </div>
+      {!name ? (
+        <div style={{marginTop: 24, display: 'flex', justifyContent: 'center'}}>
+          <div
+            style={{
+              display: 'flex',
+              width: 'min(100%, 420px)',
+              border: '1px solid #4b5563',
+              borderRadius: 10,
+              overflow: 'hidden',
+              background: '#374151',
+            }}
+          >
+            <input
+              className="chat-input"
+              type="text"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') join();
+              }}
+              placeholder="Enter your name to join"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '10px 12px',
+                fontSize: 16,
+                border: 'none',
+                outline: 'none',
+                color: '#f9fafb',
+                background: 'transparent',
+              }}
+            />
+            <button
+              type="button"
+              onClick={join}
+              style={{
+                padding: '10px 16px',
+                fontSize: 15,
+                fontWeight: 700,
+                color: '#ffffff',
+                background: '#137a3a',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              Join
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{marginTop: 24, display: 'flex', justifyContent: 'center'}}>
+          <div
+            style={{
+              display: 'flex',
+              width: 'min(100%, 520px)',
+              border: '1px solid #4b5563',
+              borderRadius: 10,
+              overflow: 'hidden',
+              background: '#374151',
+            }}
+          >
+            <input
+              className="chat-input"
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') send();
+              }}
+              placeholder="Type a message..."
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '10px 12px',
+                fontSize: 16,
+                border: 'none',
+                outline: 'none',
+                color: '#f9fafb',
+                background: 'transparent',
+              }}
+            />
+            <button
+              type="button"
+              onClick={send}
+              style={{
+                padding: '10px 16px',
+                fontSize: 15,
+                fontWeight: 700,
+                color: '#ffffff',
+                background: '#137a3a',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              Send
+            </button>
+          </div>
+        </div>
+      )}
+
+      {name && <p style={{marginTop: 12, fontSize: 13, color: '#6b7280'}}>Chatting as {name}</p>}
     </main>
   );
 }

@@ -20,6 +20,8 @@ jobs:
       - run: npm run check-format
       - run: npm run lint --if-present
       - run: npm run build
+        env:
+          VITE_CHAT_WS_URL: wss://api.thelookout.dev/ws
       - run: npm test
       - uses: actions/upload-artifact@v4
         with:
@@ -46,4 +48,6 @@ jobs:
         run: |
           aws s3 cp build/index.html "s3://www.thelookout.dev/giga-pump" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
           aws s3 cp build/index.html "s3://www.thelookout.dev/giga-pump/index.html" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+          aws s3 cp build/index.html "s3://www.thelookout.dev/chat" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+          aws s3 cp build/index.html "s3://www.thelookout.dev/chat/index.html" --content-type "text/html; charset=utf-8" --cache-control "no-cache"
       - run: aws cloudfront create-invalidation --distribution-id E23GZG6S0JJLSV --paths "/*"
