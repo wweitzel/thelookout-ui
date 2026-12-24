@@ -107,15 +107,25 @@ export default function ChatRoom() {
     <main
       style={{
         maxWidth: 760,
-        margin: '3vh auto',
+        margin: '6vh auto',
         padding: '0 1rem',
         textAlign: 'center',
         fontFamily: 'system-ui, sans-serif',
       }}
     >
-      <p style={{margin: '0 0 16px', textAlign: 'left'}}>
-        <Link to="/">← The Lookout</Link>
-      </p>
+      <Link
+        to="/"
+        style={{
+          position: 'fixed',
+          top: 12,
+          left: 12,
+          fontSize: 13,
+          color: '#6b7280',
+          textDecoration: 'none',
+        }}
+      >
+        ← The Lookout
+      </Link>
       <style>{`
         .chat-input::placeholder { color: #9ca3af; opacity: 1; }
         .timmy-fall {

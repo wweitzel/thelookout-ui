@@ -142,15 +142,25 @@ export default function Metronome() {
     <main
       style={{
         maxWidth: 760,
-        margin: '3vh auto',
+        margin: '6vh auto',
         padding: '0 1rem',
         textAlign: 'center',
         fontFamily: 'system-ui, sans-serif',
       }}
     >
-      <p style={{margin: '0 0 16px', textAlign: 'left'}}>
-        <Link to="/">← The Lookout</Link>
-      </p>
+      <Link
+        to="/"
+        style={{
+          position: 'fixed',
+          top: 12,
+          left: 12,
+          fontSize: 13,
+          color: '#6b7280',
+          textDecoration: 'none',
+        }}
+      >
+        ← The Lookout
+      </Link>
       <h1 style={{fontSize: 'clamp(2rem, 6vw, 3.5rem)', margin: '0 0 12px'}}>
         Danny DeVito Metronome
       </h1>
