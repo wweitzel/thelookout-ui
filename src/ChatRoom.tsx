@@ -107,7 +107,7 @@ export default function ChatRoom() {
     <main
       style={{
         maxWidth: 760,
-        margin: '6vh auto',
+        margin: '3vh auto',
         padding: '0 1rem',
         textAlign: 'center',
         fontFamily: 'system-ui, sans-serif',

@@ -99,7 +99,7 @@ export default function GigaPump() {
     <main
       style={{
         maxWidth: 760,
-        margin: '8vh auto',
+        margin: '3vh auto',
         padding: '0 1rem',
         textAlign: 'center',
         fontFamily: 'system-ui, sans-serif',
