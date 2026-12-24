@@ -11,7 +11,7 @@ type ConnectionState = 'connecting' | 'open' | 'closed' | 'error';
 
 type FallingTimmy = {id: number; left: number};
 
-const TIMMY_IMAGE = 'https://image.tmdb.org/t/p/w300/BE2sdjpgsa2rNTFa66f7upkaOP.jpg';
+const TIMMY_IMAGE = 'https://assets.stickpng.com/images/65576c351585540fe9841a59.png';
 
 export default function ChatRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -107,24 +107,20 @@ export default function ChatRoom() {
         .chat-input::placeholder { color: #9ca3af; opacity: 1; }
         .timmy-fall {
           position: fixed;
-          top: -220px;
-          width: min(140px, 28vw);
-          border-radius: 10px;
+          top: -260px;
+          width: min(180px, 36vw);
+          height: auto;
           z-index: 9999;
           pointer-events: none;
-          animation: timmy-drop 3.2s ease-in forwards;
-          box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+          animation: timmy-drop 4s linear forwards;
         }
         @keyframes timmy-drop {
-          0%   { transform: translateY(0) rotate(-6deg); }
-          18%  { transform: translateY(68vh) rotate(4deg); }
-          28%  { transform: translateY(38vh) rotate(-3deg); }
-          40%  { transform: translateY(68vh) rotate(3deg); }
-          50%  { transform: translateY(48vh) rotate(-2deg); }
-          60%  { transform: translateY(68vh) rotate(2deg); }
-          68%  { transform: translateY(56vh) rotate(-1deg); }
-          76%  { transform: translateY(68vh) rotate(1deg); }
-          100% { transform: translateY(130vh) rotate(8deg); }
+          0% {
+            transform: translateY(0) rotate(0deg);
+          }
+          100% {
+            transform: translateY(calc(100vh + 320px)) rotate(360deg);
+          }
         }
       `}</style>
       {timmys.map((t) => (
