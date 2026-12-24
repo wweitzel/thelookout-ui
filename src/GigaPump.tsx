@@ -14,6 +14,7 @@ type MarketState =
 
 const GIGA_PUMP_THRESHOLD = 0.5;
 const THUMBS_UP_GIF = 'https://media.giphy.com/media/111ebonMs90YLu/giphy.gif';
+const SP500_API_URL = import.meta.env.VITE_SP500_API_URL || 'https://api.thelookout.dev/api/sp500';
 
 type MarketData = {
   symbol?: string;
@@ -58,7 +59,7 @@ function parseMarketData(data: MarketData): Omit<MarketState & {status: 'ready'}
 }
 
 async function fetchSp500Change(): Promise<Omit<MarketState & {status: 'ready'}, 'status'>> {
-  const res = await fetch('/sp500.json', {cache: 'no-store'});
+  const res = await fetch(SP500_API_URL, {cache: 'no-store'});
   if (!res.ok) {
     throw new Error(`Market data request failed (${res.status})`);
   }

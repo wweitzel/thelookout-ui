@@ -43,6 +43,9 @@ test('shows giga pump when S&P 500 is up more than 0.5%', async () => {
   expect(await screen.findByText('YES. GIGA PUMP.')).toBeTruthy();
   expect(screen.getByAltText('Danny DeVito giving a thumbs up')).toBeTruthy();
   expect(screen.getByText('+0.82%')).toBeTruthy();
+  expect(globalThis.fetch).toHaveBeenCalledWith('https://api.thelookout.dev/api/sp500', {
+    cache: 'no-store',
+  });
 });
 
 test('shows no giga pump when S&P 500 is up 0.5% or less', async () => {
