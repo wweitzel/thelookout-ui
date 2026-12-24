@@ -9,6 +9,7 @@ export default function App() {
         <Link to="/giga-pump">S&amp;P 500 Giga Pump monitor →</Link>
         <Link to="/metronome">Danny DeVito Metronome →</Link>
         <Link to="/chat">Chat Room →</Link>
+        <Link to="/lookout">Lookout (game) →</Link>
       </div>
     </main>
   );

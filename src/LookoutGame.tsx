@@ -1,0 +1,756 @@
+import {useEffect, useRef} from 'react';
+import {Link} from 'react-router-dom';
+
+const TILE = 16;
+const COLS = 15;
+const ROWS = 38;
+const VIEW_TILES = 10;
+const VW = VIEW_TILES * TILE;
+const VH = VIEW_TILES * TILE;
+const MAP_W = COLS * TILE;
+const MAP_H = ROWS * TILE;
+
+type Pos = {x: number; y: number};
+
+// 0 grass, 1 path, 2 stone, 3 lookout floor, 4 rail/wall, 5 ladder, 6 water, 7 tree, 8 flowers, 9 sky, 10 cloud
+const MAP: number[][] = [
+  [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 0
+  [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 1
+  [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 2
+  [2, 2, 2, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 3 rock
+  [2, 2, 3, 3, 3, 3, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 4 lookout ledge
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 5 ledge edge
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 6
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 10, 9, 9], // 7
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 8
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 9
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 10, 9, 9, 9, 9], // 10
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 11
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 12
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 13
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 10, 9, 9], // 14
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 15
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 16
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 17
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 10, 9, 9, 9, 9, 9], // 18
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 19
+  [2, 2, 2, 5, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 20
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 21
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 10, 9, 9, 9, 9], // 22
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 23
+  [2, 2, 2, 5, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9, 9], // 24
+  [2, 2, 2, 5, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9], // 25
+  [2, 2, 2, 5, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9], // 26
+  [2, 2, 2, 5, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9], // 27
+  [2, 2, 2, 5, 2, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9], // 28
+  [0, 2, 2, 5, 2, 2, 2, 2, 0, 0, 9, 9, 9, 9, 9], // 29
+  [0, 0, 2, 5, 2, 2, 2, 0, 0, 0, 0, 0, 9, 9, 9], // 30
+  [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 8, 0, 0, 0, 0], // 31
+  [7, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 7], // 32
+  [7, 0, 8, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 7], // 33
+  [0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 8, 0, 0, 0], // 34
+  [0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0], // 35
+  [1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0], // 36
+  [1, 0, 0, 6, 6, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0], // 37
+];
+
+const SOLID = new Set([2, 4, 6, 7, 9, 10]);
+const NPC: Pos = {x: 5, y: 4};
+const SPAWN: Pos = {x: 7, y: 35};
+
+function isSolid(x: number, y: number) {
+  if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
+  return SOLID.has(MAP[y][x]);
+}
+
+function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number) {
+  const px = x * TILE;
+  const py = y * TILE;
+  if (t === 9) return;
+  if (t === 0) {
+    // grass
+    ctx.fillStyle = '#4e9a58';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#3f8650';
+    ctx.fillRect(px + 1, py + 2, 1, 2);
+    ctx.fillRect(px + 2, py + 1, 1, 1);
+    ctx.fillRect(px + 9, py + 8, 1, 2);
+    ctx.fillRect(px + 10, py + 7, 1, 1);
+    ctx.fillRect(px + 5, py + 12, 1, 2);
+    ctx.fillRect(px + 6, py + 11, 1, 1);
+    ctx.fillStyle = '#62ad66';
+    ctx.fillRect(px + 12, py + 3, 1, 1);
+    ctx.fillRect(px + 3, py + 9, 1, 1);
+  } else if (t === 1) {
+    // path
+    ctx.fillStyle = '#cbb68a';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#b89f72';
+    ctx.fillRect(px + 2, py + 3, 2, 1);
+    ctx.fillRect(px + 10, py + 6, 2, 1);
+    ctx.fillRect(px + 5, py + 12, 2, 1);
+    ctx.fillRect(px + 12, py + 13, 1, 1);
+    ctx.fillStyle = '#ddd0a8';
+    ctx.fillRect(px + 1, py + 10, 1, 1);
+    ctx.fillRect(px + 8, py + 2, 1, 1);
+  } else if (t === 2) {
+    // stone base
+    ctx.fillStyle = '#7a7f8a';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#969ba6';
+    ctx.fillRect(px + 1, py + 1, 6, 5);
+    ctx.fillRect(px + 9, py + 9, 6, 6);
+    ctx.fillStyle = '#5e636e';
+    ctx.fillRect(px + 8, py + 1, 1, 7);
+    ctx.fillRect(px + 0, py + 8, 16, 1);
+    ctx.fillRect(px + 7, py + 9, 1, 7);
+  } else if (t === 3) {
+    // tower floor
+    ctx.fillStyle = '#a89478';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#948068';
+    ctx.fillRect(px, py + 7, TILE, 1);
+    ctx.fillRect(px + 7, py, 1, TILE);
+    ctx.fillStyle = '#b8a488';
+    ctx.fillRect(px + 1, py + 1, 5, 5);
+    ctx.fillRect(px + 9, py + 9, 6, 6);
+  } else if (t === 4) {
+    // tower wall / railing
+    ctx.fillStyle = '#8a7a6a';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#a89888';
+    ctx.fillRect(px + 1, py + 1, 14, 4);
+    ctx.fillStyle = '#6e6054';
+    ctx.fillRect(px + 3, py, 2, TILE);
+    ctx.fillRect(px + 11, py, 2, TILE);
+    ctx.fillStyle = '#5a4e44';
+    ctx.fillRect(px, py + 13, TILE, 3);
+  } else if (t === 5) {
+    // ladder
+    ctx.fillStyle = '#6a9ec8';
+    ctx.fillRect(px, py, TILE, TILE);
+    // rails
+    ctx.fillStyle = '#7a5830';
+    ctx.fillRect(px + 3, py, 2, TILE);
+    ctx.fillRect(px + 11, py, 2, TILE);
+    ctx.fillStyle = '#9a7448';
+    ctx.fillRect(px + 4, py, 1, TILE);
+    ctx.fillRect(px + 12, py, 1, TILE);
+    // rungs
+    ctx.fillStyle = '#c8a060';
+    ctx.fillRect(px + 3, py + 2, 10, 2);
+    ctx.fillRect(px + 3, py + 8, 10, 2);
+    ctx.fillRect(px + 3, py + 14, 10, 2);
+    ctx.fillStyle = '#e0c888';
+    ctx.fillRect(px + 3, py + 2, 10, 1);
+    ctx.fillRect(px + 3, py + 8, 10, 1);
+    ctx.fillRect(px + 3, py + 14, 10, 1);
+  } else if (t === 6) {
+    // water
+    ctx.fillStyle = '#3f78b8';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#6aa8d8';
+    ctx.fillRect(px + 2, py + 3, 4, 1);
+    ctx.fillRect(px + 3, py + 4, 2, 1);
+    ctx.fillRect(px + 9, py + 10, 4, 1);
+    ctx.fillRect(px + 10, py + 11, 2, 1);
+    ctx.fillStyle = '#2f6898';
+    ctx.fillRect(px + 0, py + 15, 16, 1);
+  } else if (t === 7) {
+    // tree
+    ctx.fillStyle = '#4e9a58';
+    ctx.fillRect(px, py, TILE, TILE);
+    // trunk
+    ctx.fillStyle = '#6a4a30';
+    ctx.fillRect(px + 6, py + 10, 4, 5);
+    ctx.fillStyle = '#7e5a3a';
+    ctx.fillRect(px + 7, py + 10, 1, 5);
+    // leaves
+    ctx.fillStyle = '#1f6a3a';
+    ctx.fillRect(px + 3, py + 2, 10, 8);
+    ctx.fillRect(px + 2, py + 4, 12, 5);
+    ctx.fillRect(px + 4, py + 1, 8, 2);
+    ctx.fillStyle = '#348a50';
+    ctx.fillRect(px + 4, py + 3, 4, 3);
+    ctx.fillRect(px + 5, py + 2, 2, 2);
+    ctx.fillStyle = '#2a7a44';
+    ctx.fillRect(px + 9, py + 6, 3, 2);
+  } else if (t === 8) {
+    // tall grass / flowers
+    ctx.fillStyle = '#4e9a58';
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#2f7a42';
+    ctx.fillRect(px + 2, py + 8, 1, 5);
+    ctx.fillRect(px + 4, py + 7, 1, 6);
+    ctx.fillRect(px + 6, py + 9, 1, 4);
+    ctx.fillRect(px + 10, py + 7, 1, 6);
+    ctx.fillRect(px + 12, py + 8, 1, 5);
+    ctx.fillStyle = '#c85878';
+    ctx.fillRect(px + 3, py + 5, 2, 2);
+    ctx.fillStyle = '#d8a848';
+    ctx.fillRect(px + 10, py + 4, 2, 2);
+  } else if (t === 10) {
+    // cloud
+    ctx.fillStyle = '#d8eaf6';
+    ctx.fillRect(px + 1, py + 5, 14, 7);
+    ctx.fillRect(px + 3, py + 3, 10, 3);
+    ctx.fillStyle = '#eef6fb';
+    ctx.fillRect(px + 3, py + 4, 8, 2);
+    ctx.fillRect(px + 2, py + 6, 10, 2);
+  }
+}
+
+function drawPlayer(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, step: number) {
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const bob = step % 2 === 0 ? 0 : 1;
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(px + 3, py + 14, 10, 2);
+  // legs
+  ctx.fillStyle = '#2e3a4a';
+  if (step % 2 === 0) {
+    ctx.fillRect(px + 4, py + 11 + bob, 3, 4);
+    ctx.fillRect(px + 9, py + 11 + bob, 3, 4);
+  } else {
+    ctx.fillRect(px + 3, py + 11 + bob, 3, 4);
+    ctx.fillRect(px + 10, py + 11 + bob, 3, 4);
+  }
+  // boots
+  ctx.fillStyle = '#5a3e2a';
+  ctx.fillRect(px + 4, py + 14, 3, 1);
+  ctx.fillRect(px + 9, py + 14, 3, 1);
+  // jacket
+  ctx.fillStyle = '#2f6f8f';
+  ctx.fillRect(px + 4, py + 7 + bob, 8, 5);
+  ctx.fillStyle = '#245a74';
+  ctx.fillRect(px + 7, py + 7 + bob, 2, 5);
+  // collar
+  ctx.fillStyle = '#d8d8d0';
+  ctx.fillRect(px + 6, py + 7 + bob, 2, 1);
+  // head
+  ctx.fillStyle = '#e8c090';
+  ctx.fillRect(px + 4, py + 3 + bob, 8, 5);
+  // hair/bandana
+  ctx.fillStyle = '#1e2a38';
+  ctx.fillRect(px + 3, py + 1 + bob, 10, 3);
+  ctx.fillRect(px + 3, py + 3 + bob, 2, 2);
+  ctx.fillRect(px + 11, py + 3 + bob, 2, 2);
+  // bandana tail
+  ctx.fillStyle = '#c84840';
+  ctx.fillRect(px + 2, py + 2 + bob, 2, 1);
+  ctx.fillRect(px + 1, py + 3 + bob, 2, 1);
+  // eyes
+  ctx.fillStyle = '#202020';
+  if (dir === 2) {
+    // up
+  } else if (dir === 1) {
+    ctx.fillRect(px + 9, py + 5 + bob, 1, 2);
+    ctx.fillStyle = '#e8c090';
+    ctx.fillRect(px + 10, py + 6 + bob, 1, 1);
+  } else if (dir === 3) {
+    ctx.fillRect(px + 6, py + 5 + bob, 1, 2);
+  } else {
+    ctx.fillRect(px + 5, py + 5 + bob, 1, 2);
+    ctx.fillRect(px + 9, py + 5 + bob, 1, 2);
+  }
+}
+
+function drawNPC(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const px = x * TILE;
+  const py = y * TILE;
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(px + 3, py + 14, 10, 2);
+  // legs
+  ctx.fillStyle = '#4a4a42';
+  ctx.fillRect(px + 4, py + 11, 3, 4);
+  ctx.fillRect(px + 9, py + 11, 3, 4);
+  ctx.fillStyle = '#3a3a34';
+  ctx.fillRect(px + 4, py + 14, 3, 1);
+  ctx.fillRect(px + 9, py + 14, 3, 1);
+  // coat
+  ctx.fillStyle = '#6a5a3a';
+  ctx.fillRect(px + 4, py + 7, 8, 5);
+  ctx.fillStyle = '#5a4c30';
+  ctx.fillRect(px + 7, py + 7, 2, 5);
+  // belt
+  ctx.fillStyle = '#3a3028';
+  ctx.fillRect(px + 4, py + 10, 8, 1);
+  // head
+  ctx.fillStyle = '#d8b890';
+  ctx.fillRect(px + 4, py + 3, 8, 5);
+  // hat
+  ctx.fillStyle = '#5a4a38';
+  ctx.fillRect(px + 3, py + 1, 10, 3);
+  ctx.fillRect(px + 2, py + 3, 12, 1);
+  ctx.fillStyle = '#7a6850';
+  ctx.fillRect(px + 4, py + 1, 8, 1);
+  // eyes
+  ctx.fillStyle = '#202020';
+  ctx.fillRect(px + 5, py + 5, 1, 1);
+  ctx.fillRect(px + 9, py + 5, 1, 1);
+  // stubble
+  ctx.fillStyle = '#b09070';
+  ctx.fillRect(px + 5, py + 7, 5, 1);
+}
+
+const LANTERN_ROWS = [8, 13, 17, 21, 25, 29];
+
+function drawLanterns(ctx: CanvasRenderingContext2D) {
+  // lanterns along the mountain ladder
+  for (const row of LANTERN_ROWS) {
+    const px = 2 * TILE;
+    const py = row * TILE;
+    // warm glow
+    const g = ctx.createRadialGradient(px + 8, py + 6, 2, px + 8, py + 6, 30);
+    g.addColorStop(0, 'rgba(255, 190, 100, 0.45)');
+    g.addColorStop(0.35, 'rgba(255, 150, 70, 0.18)');
+    g.addColorStop(1, 'rgba(255, 120, 50, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(px - 20, py - 22, 60, 60);
+
+    // bracket
+    ctx.fillStyle = '#6a5842';
+    ctx.fillRect(px + 10, py + 7, 4, 2);
+    // lamp
+    ctx.fillStyle = '#3a2e24';
+    ctx.fillRect(px + 11, py + 3, 6, 6);
+    ctx.fillStyle = '#ffcc78';
+    ctx.fillRect(px + 12, py + 4, 4, 4);
+    ctx.fillStyle = '#ffe8a8';
+    ctx.fillRect(px + 13, py + 4, 2, 2);
+    // cap
+    ctx.fillStyle = '#6a5842';
+    ctx.fillRect(px + 10, py + 2, 8, 2);
+  }
+
+  // ground lights near ladder base
+  for (const [col, row] of [[5, 32], [1, 35]]) {
+    const px = col * TILE;
+    const py = row * TILE;
+    const g = ctx.createRadialGradient(px + 8, py + 6, 2, px + 8, py + 6, 26);
+    g.addColorStop(0, 'rgba(255, 190, 100, 0.40)');
+    g.addColorStop(0.35, 'rgba(255, 150, 70, 0.15)');
+    g.addColorStop(1, 'rgba(255, 120, 50, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(px - 18, py - 20, 52, 52);
+
+    // post
+    ctx.fillStyle = '#5a4a3a';
+    ctx.fillRect(px + 7, py + 5, 2, 10);
+    // lamp
+    ctx.fillStyle = '#3a2e24';
+    ctx.fillRect(px + 5, py + 2, 6, 5);
+    ctx.fillStyle = '#ffcc78';
+    ctx.fillRect(px + 6, py + 3, 4, 3);
+    ctx.fillStyle = '#ffe8a8';
+    ctx.fillRect(px + 7, py + 3, 2, 2);
+    ctx.fillStyle = '#6a5842';
+    ctx.fillRect(px + 4, py + 1, 8, 2);
+  }
+}
+
+function drawSpeechBubble(ctx: CanvasRenderingContext2D, npc: Pos) {
+  const px = npc.x * TILE;
+  const py = npc.y * TILE;
+  const text = 'You made it!';
+  ctx.font = 'bold 8px monospace';
+  const textW = Math.ceil(ctx.measureText(text).width);
+  const bw = textW + 10;
+  const bh = 14;
+  const bx = px + 8 - bw / 2;
+  const by = py - 18;
+
+  // bubble
+  ctx.fillStyle = '#f8f8f0';
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = '#2a2a2a';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  // tail
+  ctx.fillStyle = '#f8f8f0';
+  ctx.beginPath();
+  ctx.moveTo(px + 6, by + bh);
+  ctx.lineTo(px + 9, by + bh + 4);
+  ctx.lineTo(px + 12, by + bh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#2a2a2a';
+  ctx.beginPath();
+  ctx.moveTo(px + 6, by + bh);
+  ctx.lineTo(px + 9, by + bh + 4);
+  ctx.lineTo(px + 12, by + bh);
+  ctx.stroke();
+  // cover tail top line
+  ctx.fillStyle = '#f8f8f0';
+  ctx.fillRect(px + 6.5, by + bh - 1, 5, 2);
+
+  // text
+  ctx.fillStyle = '#1f2937';
+  ctx.font = 'bold 8px monospace';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + 5, by + bh / 2 + 0.5);
+}
+
+function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
+  // parallax background in screen space
+  const w = VW;
+  const h = VH;
+  // evening sky
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#1a2340');
+  sky.addColorStop(0.35, '#5a4a78');
+  sky.addColorStop(0.6, '#c07a5a');
+  sky.addColorStop(0.82, '#e8a86a');
+  sky.addColorStop(1, '#6a5a6a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // sun glow near horizon
+  const sun = ctx.createRadialGradient(w * 0.72, h * 0.62, 2, w * 0.72, h * 0.62, 46);
+  sun.addColorStop(0, 'rgba(255,210,120,0.55)');
+  sun.addColorStop(0.4, 'rgba(255,140,90,0.18)');
+  sun.addColorStop(1, 'rgba(255,120,80,0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, w, h);
+
+  const pFar = camY * 0.15;
+  const pMid = camY * 0.35;
+  const pCloud = camY * 0.25;
+
+  // distant clouds
+  ctx.fillStyle = 'rgba(120,100,130,0.35)';
+  const cloudY = 30 - pCloud * 0.2;
+  ctx.fillRect(30, cloudY + 25, 30, 4);
+  ctx.fillRect(36, cloudY + 22, 14, 3);
+  ctx.fillRect(115, cloudY + 48, 28, 4);
+  ctx.fillRect(121, cloudY + 45, 12, 3);
+
+  // far mountains
+  ctx.save();
+  ctx.translate(30, 40 - pFar);
+  ctx.fillStyle = '#3a3f5e';
+  ctx.beginPath();
+  ctx.moveTo(-40, 160);
+  ctx.lineTo(10, 60);
+  ctx.lineTo(45, 95);
+  ctx.lineTo(85, 38);
+  ctx.lineTo(130, 85);
+  ctx.lineTo(170, 52);
+  ctx.lineTo(240, 160);
+  ctx.closePath();
+  ctx.fill();
+  // snow caps (dim)
+  ctx.fillStyle = '#9aa8c0';
+  for (const [mx, my] of [[85, 38], [170, 52]]) {
+    ctx.beginPath();
+    ctx.moveTo(mx - 8, my + 12);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(mx + 8, my + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // mid hills
+  ctx.save();
+  ctx.translate(20, 75 - pMid);
+  ctx.fillStyle = '#3e4a4a';
+  ctx.beginPath();
+  ctx.moveTo(-40, 170);
+  ctx.lineTo(20, 100);
+  ctx.lineTo(55, 130);
+  ctx.lineTo(100, 88);
+  ctx.lineTo(145, 130);
+  ctx.lineTo(200, 105);
+  ctx.lineTo(260, 170);
+  ctx.closePath();
+  ctx.fill();
+  // nearer ridge
+  ctx.fillStyle = '#2f3e3a';
+  ctx.beginPath();
+  ctx.moveTo(-40, 180);
+  ctx.lineTo(35, 125);
+  ctx.lineTo(75, 150);
+  ctx.lineTo(130, 118);
+  ctx.lineTo(185, 150);
+  ctx.lineTo(260, 180);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export default function LookoutGame() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const posRef = useRef<Pos>({...SPAWN});
+  const visualRef = useRef<{x: number; y: number}>({x: SPAWN.x * TILE, y: SPAWN.y * TILE});
+  const targetRef = useRef<{x: number; y: number} | null>(null);
+  const dirRef = useRef(0); // 0 down,1 right,2 up,3 left
+  const stepRef = useRef(0);
+  const wonRef = useRef(false);
+  const heldKeysRef = useRef<Set<string>>(new Set());
+  const heldDirRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastTimeRef = useRef<number | null>(null);
+
+  const getHeldDirection = () => {
+    if (heldDirRef.current !== null) return heldDirRef.current;
+    const keys = heldKeysRef.current;
+    if (keys.has('arrowup') || keys.has('w')) return 2;
+    if (keys.has('arrowdown') || keys.has('s')) return 0;
+    if (keys.has('arrowleft') || keys.has('a')) return 3;
+    if (keys.has('arrowright') || keys.has('d')) return 1;
+    return null;
+  };
+
+  const tryStartMove = (dir: number) => {
+    if (targetRef.current) return;
+    dirRef.current = dir;
+    const dx = dir === 1 ? 1 : dir === 3 ? -1 : 0;
+    const dy = dir === 0 ? 1 : dir === 2 ? -1 : 0;
+    const next = {x: posRef.current.x + dx, y: posRef.current.y + dy};
+    if (!isSolid(next.x, next.y) && !(next.x === NPC.x && next.y === NPC.y)) {
+      stepRef.current += 1;
+      posRef.current = next;
+      targetRef.current = {x: next.x * TILE, y: next.y * TILE};
+
+      if (next.x >= 2 && next.x <= 6 && next.y <= 5) {
+        wonRef.current = true;
+      }
+    } else {
+      // just face direction; bump into NPC can trigger win
+      if (dx === 0 && dy === -1 && posRef.current.y === 4 && posRef.current.x === NPC.x) {
+        wonRef.current = true;
+      }
+    }
+  };
+
+  useEffect(() => {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+
+    const draw = () => {
+      const v = visualRef.current;
+      const camX = Math.max(0, Math.min(v.x - VW / 2 + TILE / 2, MAP_W - VW));
+      const camY = Math.max(0, Math.min(v.y - VH / 2 + TILE / 2, MAP_H - VH));
+
+      ctx.clearRect(0, 0, VW, VH);
+      drawMountains(ctx, camY);
+
+      ctx.save();
+      ctx.translate(-Math.round(camX), -Math.round(camY));
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          drawTile(ctx, MAP[y][x], x, y);
+        }
+      }
+      // evening tint over the world
+      ctx.fillStyle = 'rgba(20, 18, 40, 0.30)';
+      ctx.fillRect(0, 0, MAP_W, MAP_H);
+      drawLanterns(ctx);
+      drawNPC(ctx, NPC.x, NPC.y);
+      drawPlayer(ctx, v.x, v.y, dirRef.current, stepRef.current);
+      if (wonRef.current) drawSpeechBubble(ctx, NPC);
+      ctx.restore();
+    };
+
+    const tick = (time: number) => {
+      if (lastTimeRef.current === null) lastTimeRef.current = time;
+      const dt = Math.min(time - lastTimeRef.current, 50);
+      lastTimeRef.current = time;
+
+      const speed = 0.11; // pixels per ms
+      const target = targetRef.current;
+      if (target) {
+        const v = visualRef.current;
+        const dx = target.x - v.x;
+        const dy = target.y - v.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const step = speed * dt;
+        if (dist <= step || dist === 0) {
+          visualRef.current = {x: target.x, y: target.y};
+          targetRef.current = null;
+        } else {
+          visualRef.current = {x: v.x + (dx / dist) * step, y: v.y + (dy / dist) * step};
+        }
+      }
+
+      if (!targetRef.current) {
+        const dir = getHeldDirection();
+        if (dir !== null) tryStartMove(dir);
+      }
+
+      draw();
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
+        e.preventDefault();
+        heldKeysRef.current.add(k);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      heldKeysRef.current.delete(e.key.toLowerCase());
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  const pressDir = (dir: number) => {
+    heldDirRef.current = dir;
+  };
+  const releaseDir = () => {
+    heldDirRef.current = null;
+  };
+
+  const btnStyle: React.CSSProperties = {
+    width: 56,
+    height: 56,
+    fontSize: 20,
+    borderRadius: 10,
+    border: '2px solid #4a5568',
+    background: '#2d3748',
+    color: '#e5e7eb',
+    fontWeight: 700,
+    touchAction: 'manipulation',
+    userSelect: 'none',
+    WebkitUserSelect: 'none',
+    WebkitTouchCallout: 'none',
+  } as React.CSSProperties;
+
+  return (
+    <main
+      style={{
+        minHeight: '100dvh',
+        margin: 0,
+        padding: '12px 12px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        boxSizing: 'border-box',
+        background: '#111827',
+        color: '#e5e7eb',
+        fontFamily: '"Courier New", Courier, monospace',
+      }}
+    >
+      <Link
+        to="/"
+        style={{
+          position: 'fixed',
+          top: 12,
+          left: 12,
+          fontSize: 13,
+          color: '#9ca3af',
+          textDecoration: 'none',
+          fontFamily: 'system-ui, sans-serif',
+          zIndex: 5,
+        }}
+      >
+        ← The Lookout
+      </Link>
+
+      <div
+        style={{
+          width: 'min(100vw - 24px, calc(100dvh - 220px), 720px)',
+          maxWidth: '100%',
+          aspectRatio: '1 / 1',
+          marginTop: 40,
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={VW}
+          height={VH}
+          style={{
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            imageRendering: 'pixelated',
+            background: '#6a9ec8',
+            borderRadius: 4,
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
+
+      <div
+        style={{
+          marginTop: 24,
+          display: 'inline-grid',
+          gridTemplateColumns: '56px 56px 56px',
+          gap: 8,
+          justifyItems: 'center',
+        }}
+      >
+        <div />
+        <button
+          type="button"
+          style={btnStyle}
+          onPointerDown={(e) => { e.preventDefault(); pressDir(2); }}
+          onPointerUp={releaseDir}
+          onPointerLeave={releaseDir}
+          onPointerCancel={releaseDir}
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label="Up"
+        >
+          ▲
+        </button>
+        <div />
+        <button
+          type="button"
+          style={btnStyle}
+          onPointerDown={(e) => { e.preventDefault(); pressDir(3); }}
+          onPointerUp={releaseDir}
+          onPointerLeave={releaseDir}
+          onPointerCancel={releaseDir}
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label="Left"
+        >
+          ◀
+        </button>
+        <button
+          type="button"
+          style={btnStyle}
+          onPointerDown={(e) => { e.preventDefault(); pressDir(0); }}
+          onPointerUp={releaseDir}
+          onPointerLeave={releaseDir}
+          onPointerCancel={releaseDir}
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label="Down"
+        >
+          ▼
+        </button>
+        <button
+          type="button"
+          style={btnStyle}
+          onPointerDown={(e) => { e.preventDefault(); pressDir(1); }}
+          onPointerUp={releaseDir}
+          onPointerLeave={releaseDir}
+          onPointerCancel={releaseDir}
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label="Right"
+        >
+          ▶
+        </button>
+      </div>
+    </main>
+  );
+}

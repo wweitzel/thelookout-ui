@@ -66,4 +66,5 @@ jobs:
           make_route "giga-pump" "S\&P 500 Giga Pump Monitor" "S\&P 500 Giga Pump Monitor on The Lookout"
           make_route "chat" "Chat Room" "Chat Room on The Lookout"
           make_route "metronome" "Danny DeVito Metronome" "Danny DeVito Metronome on The Lookout"
+          make_route "lookout" "Lookout" "A tiny pixel adventure on The Lookout"
       - run: aws cloudfront create-invalidation --distribution-id E23GZG6S0JJLSV --paths "/*"
