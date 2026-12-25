@@ -986,6 +986,8 @@ export default function LookoutGame() {
     };
   }, []);
 
+  const dpadRef = useRef<HTMLDivElement | null>(null);
+
   const pressDir = (dir: number) => {
     startAudio();
     if (phaseRef.current === 'dead') {
@@ -996,6 +998,38 @@ export default function LookoutGame() {
   };
   const releaseDir = () => {
     heldDirRef.current = null;
+  };
+
+  const dirFromDpadPoint = (clientX: number, clientY: number) => {
+    const el = dpadRef.current;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const x = clientX - r.left;
+    const y = clientY - r.top;
+    const col = Math.min(2, Math.max(0, Math.floor((x / r.width) * 3)));
+    const row = Math.min(2, Math.max(0, Math.floor((y / r.height) * 3)));
+    // grid: . up . / left down right / . . .
+    if (row === 0 && col === 1) return 2; // up
+    if (row === 1 && col === 0) return 3; // left
+    if (row === 1 && col === 1) return 0; // down
+    if (row === 1 && col === 2) return 1; // right
+    // corners/edges map to nearest cardinal
+    const cx = r.width / 2;
+    const cy = r.height / 2;
+    const dx = x - cx;
+    const dy = y - cy;
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return null;
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 1 : 3;
+    return dy > 0 ? 0 : 2;
+  };
+
+  const updateDpadPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const dir = dirFromDpadPoint(e.clientX, e.clientY);
+    if (dir === null) {
+      heldDirRef.current = null;
+      return;
+    }
+    pressDir(dir);
   };
 
   const btnStyle: React.CSSProperties = {
@@ -1116,73 +1150,66 @@ export default function LookoutGame() {
       </div>
 
       <div
+        ref={dpadRef}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLDivElement).setPointerCapture?.(e.pointerId);
+          updateDpadPointer(e);
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons === 0) return;
+          e.preventDefault();
+          updateDpadPointer(e);
+        }}
+        onPointerUp={(e) => {
+          e.preventDefault();
+          releaseDir();
+        }}
+        onPointerCancel={releaseDir}
+        onPointerLeave={releaseDir}
+        onContextMenu={(e) => e.preventDefault()}
         style={{
           marginTop: 24,
           display: 'inline-grid',
           gridTemplateColumns: '56px 56px 56px',
           gap: 8,
           justifyItems: 'center',
+          touchAction: 'none',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
         }}
       >
         <div />
         <button
           type="button"
-          style={btnStyle}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            pressDir(2);
-          }}
-          onPointerUp={releaseDir}
-          onPointerLeave={releaseDir}
-          onPointerCancel={releaseDir}
-          onContextMenu={(e) => e.preventDefault()}
+          style={{...btnStyle, pointerEvents: 'none'}}
           aria-label="Up"
+          tabIndex={-1}
         >
           ▲
         </button>
         <div />
         <button
           type="button"
-          style={btnStyle}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            pressDir(3);
-          }}
-          onPointerUp={releaseDir}
-          onPointerLeave={releaseDir}
-          onPointerCancel={releaseDir}
-          onContextMenu={(e) => e.preventDefault()}
+          style={{...btnStyle, pointerEvents: 'none'}}
           aria-label="Left"
+          tabIndex={-1}
         >
           ◀
         </button>
         <button
           type="button"
-          style={btnStyle}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            pressDir(0);
-          }}
-          onPointerUp={releaseDir}
-          onPointerLeave={releaseDir}
-          onPointerCancel={releaseDir}
-          onContextMenu={(e) => e.preventDefault()}
+          style={{...btnStyle, pointerEvents: 'none'}}
           aria-label="Down"
+          tabIndex={-1}
         >
           ▼
         </button>
         <button
           type="button"
-          style={btnStyle}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            pressDir(1);
-          }}
-          onPointerUp={releaseDir}
-          onPointerLeave={releaseDir}
-          onPointerCancel={releaseDir}
-          onContextMenu={(e) => e.preventDefault()}
+          style={{...btnStyle, pointerEvents: 'none'}}
           aria-label="Right"
+          tabIndex={-1}
         >
           ▶
         </button>
