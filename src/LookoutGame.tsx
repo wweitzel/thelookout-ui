@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 
 const TILE = 16;
@@ -692,6 +692,8 @@ function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
 
 export default function LookoutGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
   const posRef = useRef<Pos>({...SPAWN});
   const visualRef = useRef<{x: number; y: number}>({x: SPAWN.x * TILE, y: SPAWN.y * TILE});
   const targetRef = useRef<{x: number; y: number} | null>(null);
@@ -704,6 +706,7 @@ export default function LookoutGame() {
   const heldDirRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const goatsRef = useRef<Goat[]>([
     {x: 2 * TILE, y: 34 * TILE, dir: 1, minX: 1 * TILE, maxX: 6 * TILE, speed: 0.008, bob: 0},
     {x: 10 * TILE, y: 32 * TILE, dir: -1, minX: 8 * TILE, maxX: 12 * TILE, speed: 0.006, bob: 1},
@@ -720,6 +723,27 @@ export default function LookoutGame() {
     phaseRef.current = 'play';
     heldKeysRef.current.clear();
     heldDirRef.current = null;
+  };
+
+  const ensureAudio = () => {
+    if (!audioRef.current) {
+      const audio = new Audio('/lookout-audio.m4a');
+      audio.loop = true;
+      audio.volume = 0.35;
+      audio.preload = 'auto';
+      audioRef.current = audio;
+    }
+    return audioRef.current;
+  };
+
+  const startAudio = () => {
+    if (mutedRef.current) return;
+    const audio = ensureAudio();
+    if (audio.paused) {
+      void audio.play().catch(() => {
+        // autoplay may be blocked until a user gesture
+      });
+    }
   };
 
   const getHeldDirection = () => {
@@ -781,6 +805,26 @@ export default function LookoutGame() {
       }
     }
   };
+
+  useEffect(() => {
+    const audio = ensureAudio();
+    // try to play immediately; browsers may block until a gesture
+    void audio.play().catch(() => {});
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    mutedRef.current = muted;
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = muted;
+    if (!muted && audio.paused) {
+      void audio.play().catch(() => {});
+    }
+  }, [muted]);
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d');
@@ -919,6 +963,7 @@ export default function LookoutGame() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      startAudio();
       if (phaseRef.current === 'dead') {
         e.preventDefault();
         resetGame();
@@ -942,6 +987,7 @@ export default function LookoutGame() {
   }, []);
 
   const pressDir = (dir: number) => {
+    startAudio();
     if (phaseRef.current === 'dead') {
       resetGame();
       return;
@@ -970,6 +1016,7 @@ export default function LookoutGame() {
   return (
     <main
       onPointerDown={() => {
+        startAudio();
         if (phaseRef.current === 'dead') resetGame();
       }}
       onContextMenu={(e) => e.preventDefault()}
@@ -1007,6 +1054,32 @@ export default function LookoutGame() {
       >
         ← The Lookout
       </Link>
+
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setMuted((m) => !m);
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{
+          position: 'fixed',
+          top: 10,
+          right: 12,
+          zIndex: 5,
+          fontSize: 12,
+          color: '#d1d5db',
+          background: 'rgba(31,41,55,0.8)',
+          border: '1px solid #4b5563',
+          borderRadius: 6,
+          padding: '6px 10px',
+          fontFamily: 'system-ui, sans-serif',
+          cursor: 'pointer',
+        }}
+        aria-label={muted ? 'Unmute music' : 'Mute music'}
+      >
+        {muted ? 'Sound off' : 'Sound on'}
+      </button>
 
       <div
         style={{
