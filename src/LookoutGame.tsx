@@ -58,6 +58,24 @@ const SOLID = new Set([2, 4, 6, 7, 9, 10]);
 const NPC: Pos = {x: 5, y: 4};
 const SPAWN: Pos = {x: 7, y: 35};
 
+const LOOKOUT_WS_URL =
+  import.meta.env.VITE_LOOKOUT_WS_URL ||
+  (window.location.hostname === 'localhost'
+    ? 'ws://localhost:8183/ws'
+    : window.location.hostname.endsWith('trycloudflare.com')
+      ? 'wss://mambo-die-remedy-dividend.trycloudflare.com/ws'
+      : 'wss://api.thelookout.dev/lookout-ws');
+
+type RemotePlayer = {
+  id: string;
+  color: string;
+  x: number;
+  y: number;
+  dir: number;
+  step: number;
+  phase: string;
+};
+
 function isSolid(x: number, y: number) {
   if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
   return SOLID.has(MAP[y][x]);
@@ -207,12 +225,23 @@ function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number
   }
 }
 
+function shadeColor(hex: string, amt: number) {
+  const m = hex.match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const r = Math.max(0, Math.min(255, ((n >> 16) & 0xff) + amt));
+  const g = Math.max(0, Math.min(255, ((n >> 8) & 0xff) + amt));
+  const b = Math.max(0, Math.min(255, (n & 0xff) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   dir: number,
-  step: number
+  step: number,
+  jacket = '#2f6f8f'
 ) {
   const px = Math.round(x);
   const py = Math.round(y);
@@ -234,9 +263,9 @@ function drawPlayer(
   ctx.fillRect(px + 4, py + 14, 3, 1);
   ctx.fillRect(px + 9, py + 14, 3, 1);
   // jacket
-  ctx.fillStyle = '#2f6f8f';
+  ctx.fillStyle = jacket;
   ctx.fillRect(px + 4, py + 7 + bob, 8, 5);
-  ctx.fillStyle = '#245a74';
+  ctx.fillStyle = shadeColor(jacket, -28);
   ctx.fillRect(px + 7, py + 7 + bob, 2, 5);
   // collar
   ctx.fillStyle = '#d8d8d0';
@@ -711,6 +740,11 @@ export default function LookoutGame() {
     {x: 2 * TILE, y: 34 * TILE, dir: 1, minX: 1 * TILE, maxX: 6 * TILE, speed: 0.008, bob: 0},
     {x: 10 * TILE, y: 32 * TILE, dir: -1, minX: 8 * TILE, maxX: 12 * TILE, speed: 0.006, bob: 1},
   ]);
+  const myIdRef = useRef<string | null>(null);
+  const myColorRef = useRef<string>('#2f6f8f');
+  const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
+  const wsRef = useRef<WebSocket | null>(null);
+  const lastSendRef = useRef(0);
 
   const resetGame = () => {
     posRef.current = {...SPAWN};
@@ -827,6 +861,66 @@ export default function LookoutGame() {
   }, [muted]);
 
   useEffect(() => {
+    let closed = false;
+    let reconnectTimer: number | null = null;
+
+    const connect = () => {
+      const ws = new WebSocket(LOOKOUT_WS_URL);
+      wsRef.current = ws;
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'welcome') {
+            myIdRef.current = msg.id;
+            if (msg.color) myColorRef.current = msg.color;
+            const rem = new Map<string, RemotePlayer>();
+            for (const p of msg.players || []) {
+              if (p && p.id) rem.set(p.id, p);
+            }
+            remotePlayersRef.current = rem;
+            // send current state immediately
+            ws.send(
+              JSON.stringify({
+                type: 'state',
+                x: visualRef.current.x,
+                y: visualRef.current.y,
+                dir: dirRef.current,
+                step: stepRef.current,
+                phase: phaseRef.current,
+              })
+            );
+          } else if (msg.type === 'join' && msg.player?.id) {
+            remotePlayersRef.current.set(msg.player.id, msg.player);
+          } else if (msg.type === 'state' && msg.player?.id) {
+            remotePlayersRef.current.set(msg.player.id, msg.player);
+          } else if (msg.type === 'leave' && msg.id) {
+            remotePlayersRef.current.delete(msg.id);
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      ws.onclose = () => {
+        if (wsRef.current === ws) wsRef.current = null;
+        if (!closed) reconnectTimer = window.setTimeout(connect, 1500);
+      };
+      ws.onerror = () => {
+        // close will handle reconnect
+      };
+    };
+
+    connect();
+    return () => {
+      closed = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
@@ -852,7 +946,13 @@ export default function LookoutGame() {
       drawLanterns(ctx);
       for (const goat of goatsRef.current) drawGoat(ctx, goat);
       drawNPC(ctx, NPC.x, NPC.y);
-      drawPlayer(ctx, v.x, v.y, dirRef.current, stepRef.current);
+      // remote players
+      for (const rp of remotePlayersRef.current.values()) {
+        if (rp.id === myIdRef.current) continue;
+        drawPlayer(ctx, rp.x, rp.y, rp.dir, rp.step, rp.color || '#888888');
+      }
+      // local player
+      drawPlayer(ctx, v.x, v.y, dirRef.current, stepRef.current, myColorRef.current);
       if (wonRef.current && phaseRef.current !== 'dead') {
         const saidAt = wonTimeRef.current ?? time;
         const msg = time - saidAt > 1800 ? 'you can jump off if you want' : 'You made it!';
@@ -949,6 +1049,22 @@ export default function LookoutGame() {
           goat.x = goat.maxX;
           goat.dir = -1;
         }
+      }
+
+      // send multiplayer state (throttled)
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN && time - lastSendRef.current > 80) {
+        lastSendRef.current = time;
+        ws.send(
+          JSON.stringify({
+            type: 'state',
+            x: visualRef.current.x,
+            y: visualRef.current.y,
+            dir: dirRef.current,
+            step: stepRef.current,
+            phase: phaseRef.current,
+          })
+        );
       }
 
       draw(time);

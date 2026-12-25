@@ -22,6 +22,7 @@ jobs:
       - run: npm run build
         env:
           VITE_CHAT_WS_URL: wss://api.thelookout.dev/ws
+          VITE_LOOKOUT_WS_URL: wss://api.thelookout.dev/lookout-ws
       - run: npm test
       - uses: actions/upload-artifact@v4
         with:
