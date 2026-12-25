@@ -157,24 +157,31 @@ function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number
     ctx.fillStyle = '#2f6898';
     ctx.fillRect(px + 0, py + 15, 16, 1);
   } else if (t === 7) {
-    // tree
+    // evergreen tree
     ctx.fillStyle = '#4e9a58';
     ctx.fillRect(px, py, TILE, TILE);
     // trunk
     ctx.fillStyle = '#6a4a30';
-    ctx.fillRect(px + 6, py + 10, 4, 5);
+    ctx.fillRect(px + 7, py + 11, 2, 4);
     ctx.fillStyle = '#7e5a3a';
-    ctx.fillRect(px + 7, py + 10, 1, 5);
-    // leaves
-    ctx.fillStyle = '#1f6a3a';
-    ctx.fillRect(px + 3, py + 2, 10, 8);
-    ctx.fillRect(px + 2, py + 4, 12, 5);
-    ctx.fillRect(px + 4, py + 1, 8, 2);
-    ctx.fillStyle = '#348a50';
-    ctx.fillRect(px + 4, py + 3, 4, 3);
-    ctx.fillRect(px + 5, py + 2, 2, 2);
-    ctx.fillStyle = '#2a7a44';
-    ctx.fillRect(px + 9, py + 6, 3, 2);
+    ctx.fillRect(px + 7, py + 11, 1, 4);
+    // layered pine
+    ctx.fillStyle = '#1f5f3a';
+    ctx.fillRect(px + 6, py + 2, 4, 2);
+    ctx.fillRect(px + 4, py + 4, 8, 2);
+    ctx.fillRect(px + 3, py + 6, 10, 2);
+    ctx.fillRect(px + 2, py + 8, 12, 3);
+    // highlights
+    ctx.fillStyle = '#2f7a4a';
+    ctx.fillRect(px + 6, py + 2, 2, 1);
+    ctx.fillRect(px + 4, py + 4, 3, 1);
+    ctx.fillRect(px + 3, py + 6, 4, 1);
+    ctx.fillRect(px + 2, py + 8, 5, 1);
+    // shadow edge
+    ctx.fillStyle = '#184a2e';
+    ctx.fillRect(px + 10, py + 5, 2, 1);
+    ctx.fillRect(px + 11, py + 7, 2, 1);
+    ctx.fillRect(px + 12, py + 9, 2, 2);
   } else if (t === 8) {
     // tall grass / flowers
     ctx.fillStyle = '#4e9a58';
@@ -402,6 +409,103 @@ function drawSpeechBubble(ctx: CanvasRenderingContext2D, npc: Pos, text: string)
   ctx.fillText(text, bx + 4, by + bh / 2 + 0.5);
 }
 
+type Goat = {
+  x: number;
+  y: number;
+  dir: 1 | -1;
+  minX: number;
+  maxX: number;
+  speed: number;
+  bob: number;
+};
+
+function drawFog(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number) {
+  ctx.save();
+  ctx.translate(-Math.round(camX), -Math.round(camY));
+  const t = time * 0.01;
+
+  const puffs = [
+    {bx: 10, y: 500, speed: 0.32, alpha: 0.3, seed: 2, scale: 1.2},
+    {bx: 140, y: 520, speed: 0.22, alpha: 0.25, seed: 9, scale: 1.0},
+    {bx: 70, y: 470, speed: 0.28, alpha: 0.22, seed: 14, scale: 0.9},
+    {bx: 30, y: 340, speed: 0.2, alpha: 0.22, seed: 4, scale: 1.1},
+    {bx: 160, y: 360, speed: 0.26, alpha: 0.2, seed: 11, scale: 0.9},
+    {bx: 90, y: 220, speed: 0.16, alpha: 0.2, seed: 6, scale: 1.0},
+    {bx: 0, y: 250, speed: 0.24, alpha: 0.17, seed: 17, scale: 0.85},
+    {bx: 120, y: 420, speed: 0.18, alpha: 0.18, seed: 21, scale: 1.0},
+  ];
+
+  for (const p of puffs) {
+    const wrap = MAP_W + 180;
+    for (const offset of [0, wrap / 2]) {
+      const baseX = ((((p.bx + t * p.speed + offset) % wrap) + wrap) % wrap) - 90;
+      // draw an irregular blob made of pixel rows
+      for (let row = 0; row < 10; row++) {
+        const ry = p.y + row * 2;
+        // irregular width per row (narrow at top/bottom)
+        const mid = 4.5;
+        const dist = Math.abs(row - mid) / mid;
+        const width = Math.floor((1 - dist * 0.65) * 26 * p.scale);
+        const rowOffset = (((row * 13 + p.seed * 7) % 9) - 4) * 2;
+        const startX = baseX + rowOffset + Math.floor((26 * p.scale - width) / 2);
+        for (let col = 0; col < width; col++) {
+          const x = startX + col * 2;
+          // noisy holes for organic look
+          const noise = (col * 17 + row * 31 + p.seed * 11) % 11;
+          if (noise === 0 && dist > 0.3) continue;
+          if (noise === 1 && dist > 0.6) continue;
+          const edge = Math.min(col, width - 1 - col) / Math.max(1, width * 0.35);
+          const a = p.alpha * Math.max(0.25, Math.min(1, edge)) * (1 - dist * 0.25);
+          ctx.fillStyle = `rgba(225,234,244,${a.toFixed(3)})`;
+          ctx.fillRect(x, ry, 2, 2);
+          // highlight specks
+          if (noise === 3 && row < 6) {
+            ctx.fillStyle = `rgba(242,246,250,${(a * 0.7).toFixed(3)})`;
+            ctx.fillRect(x, ry, 2, 1);
+          }
+        }
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawGoat(ctx: CanvasRenderingContext2D, goat: Goat) {
+  const px = Math.round(goat.x);
+  const py = Math.round(goat.y);
+  const bob = Math.sin(goat.bob) > 0 ? 0 : 1;
+  const facing = goat.dir;
+  // body
+  ctx.fillStyle = '#d8d2c8';
+  ctx.fillRect(px + 2, py + 7 + bob, 11, 5);
+  // belly
+  ctx.fillStyle = '#c8beb0';
+  ctx.fillRect(px + 3, py + 10 + bob, 8, 2);
+  // legs
+  ctx.fillStyle = '#8a8278';
+  ctx.fillRect(px + 3, py + 12 + bob, 1, 3);
+  ctx.fillRect(px + 6, py + 12 + (bob ? 0 : 1), 1, 3);
+  ctx.fillRect(px + 9, py + 12 + (bob ? 1 : 0), 1, 3);
+  ctx.fillRect(px + 12, py + 12 + bob, 1, 3);
+  // head
+  const hx = facing === 1 ? px + 11 : px + 0;
+  ctx.fillStyle = '#d8d2c8';
+  ctx.fillRect(hx, py + 5 + bob, 4, 4);
+  // ear/horn
+  ctx.fillStyle = '#b8a890';
+  ctx.fillRect(facing === 1 ? hx + 1 : hx + 2, py + 3 + bob, 1, 2);
+  // eye
+  ctx.fillStyle = '#2a2a2a';
+  ctx.fillRect(facing === 1 ? hx + 3 : hx + 0, py + 6 + bob, 1, 1);
+  // beard
+  ctx.fillStyle = '#bfb7aa';
+  ctx.fillRect(facing === 1 ? hx + 3 : hx + 0, py + 8 + bob, 1, 2);
+  // tail
+  ctx.fillStyle = '#cfc8bc';
+  ctx.fillRect(facing === 1 ? px + 1 : px + 13, py + 6 + bob, 1, 2);
+}
+
 function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
   // parallax background in screen space
   const w = VW;
@@ -424,8 +528,8 @@ function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
   ctx.fillStyle = sun;
   ctx.fillRect(0, 0, w, h);
 
-  const pFar = camY * 0.15;
-  const pMid = camY * 0.35;
+  const pFar = camY * 0.12;
+  const pMid = camY * 0.32;
   const pCloud = camY * 0.25;
 
   // distant clouds
@@ -436,60 +540,153 @@ function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
   ctx.fillRect(115, cloudY + 48, 28, 4);
   ctx.fillRect(121, cloudY + 45, 12, 3);
 
-  // far mountains
+  // far mountain: Mt Rainier inspired
   ctx.save();
-  ctx.translate(30, 40 - pFar);
-  ctx.fillStyle = '#3a3f5e';
+  ctx.translate(18, 52 - pFar);
+  // main massif
+  ctx.fillStyle = '#5a6282';
   ctx.beginPath();
-  ctx.moveTo(-40, 160);
-  ctx.lineTo(10, 60);
-  ctx.lineTo(45, 95);
-  ctx.lineTo(85, 38);
-  ctx.lineTo(130, 85);
-  ctx.lineTo(170, 52);
-  ctx.lineTo(240, 160);
+  ctx.moveTo(-30, 170);
+  ctx.lineTo(20, 110);
+  ctx.lineTo(58, 72);
+  ctx.lineTo(88, 34);
+  ctx.lineTo(104, 24); // summit
+  ctx.lineTo(126, 40);
+  ctx.lineTo(160, 76);
+  ctx.lineTo(200, 110);
+  ctx.lineTo(250, 170);
   ctx.closePath();
   ctx.fill();
-  // snow caps (dim)
-  ctx.fillStyle = '#9aa8c0';
-  for (const [mx, my] of [
-    [85, 38],
-    [170, 52],
-  ]) {
+
+  // shadowed right face
+  ctx.fillStyle = '#464e6f';
+  ctx.beginPath();
+  ctx.moveTo(104, 24);
+  ctx.lineTo(126, 40);
+  ctx.lineTo(160, 76);
+  ctx.lineTo(200, 110);
+  ctx.lineTo(250, 170);
+  ctx.lineTo(140, 170);
+  ctx.lineTo(118, 96);
+  ctx.closePath();
+  ctx.fill();
+
+  // snowy upper mountain
+  ctx.fillStyle = '#cfd8e6';
+  ctx.beginPath();
+  ctx.moveTo(58, 72);
+  ctx.lineTo(88, 34);
+  ctx.lineTo(104, 24);
+  ctx.lineTo(126, 40);
+  ctx.lineTo(160, 76);
+  ctx.lineTo(142, 92);
+  ctx.lineTo(122, 78);
+  ctx.lineTo(104, 92);
+  ctx.lineTo(84, 80);
+  ctx.lineTo(66, 94);
+  ctx.closePath();
+  ctx.fill();
+
+  // snow shadow
+  ctx.fillStyle = '#aeb9cc';
+  ctx.beginPath();
+  ctx.moveTo(104, 24);
+  ctx.lineTo(126, 40);
+  ctx.lineTo(160, 76);
+  ctx.lineTo(142, 92);
+  ctx.lineTo(122, 78);
+  ctx.lineTo(112, 90);
+  ctx.closePath();
+  ctx.fill();
+
+  // glacier fingers
+  ctx.fillStyle = '#b8c9da';
+  const glaciers = [
+    [92, 86, 8, 34],
+    [112, 84, 10, 38],
+    [132, 92, 8, 28],
+  ];
+  for (const [gx, gy, gw, gh] of glaciers) {
     ctx.beginPath();
-    ctx.moveTo(mx - 8, my + 12);
-    ctx.lineTo(mx, my);
-    ctx.lineTo(mx + 8, my + 12);
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + gw * 0.5, gy + gh);
+    ctx.lineTo(gx - gw * 0.2, gy + gh * 0.85);
     ctx.closePath();
     ctx.fill();
   }
+
+  // rocky ribs poking through snow
+  ctx.fillStyle = '#6a7088';
+  ctx.fillRect(78, 92, 3, 14);
+  ctx.fillRect(103, 96, 3, 16);
+  ctx.fillRect(148, 98, 3, 12);
+
   ctx.restore();
 
-  // mid hills
+  // mid foothills
   ctx.save();
-  ctx.translate(20, 75 - pMid);
-  ctx.fillStyle = '#3e4a4a';
+  ctx.translate(10, 78 - pMid);
+  ctx.fillStyle = '#3f4f52';
   ctx.beginPath();
   ctx.moveTo(-40, 170);
-  ctx.lineTo(20, 100);
-  ctx.lineTo(55, 130);
-  ctx.lineTo(100, 88);
-  ctx.lineTo(145, 130);
-  ctx.lineTo(200, 105);
+  ctx.lineTo(0, 120);
+  ctx.lineTo(35, 136);
+  ctx.lineTo(75, 108);
+  ctx.lineTo(120, 132);
+  ctx.lineTo(165, 112);
+  ctx.lineTo(210, 130);
   ctx.lineTo(260, 170);
   ctx.closePath();
   ctx.fill();
-  // nearer ridge
+  // darker pockets
+  ctx.fillStyle = '#344446';
+  ctx.beginPath();
+  ctx.moveTo(75, 108);
+  ctx.lineTo(120, 132);
+  ctx.lineTo(96, 142);
+  ctx.lineTo(60, 130);
+  ctx.closePath();
+  ctx.fill();
+
+  // near ridge (forested)
   ctx.fillStyle = '#2f3e3a';
   ctx.beginPath();
   ctx.moveTo(-40, 180);
-  ctx.lineTo(35, 125);
-  ctx.lineTo(75, 150);
-  ctx.lineTo(130, 118);
-  ctx.lineTo(185, 150);
+  ctx.lineTo(25, 132);
+  ctx.lineTo(70, 152);
+  ctx.lineTo(120, 126);
+  ctx.lineTo(175, 150);
   ctx.lineTo(260, 180);
   ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = '#273530';
+  ctx.beginPath();
+  ctx.moveTo(120, 126);
+  ctx.lineTo(175, 150);
+  ctx.lineTo(145, 160);
+  ctx.lineTo(100, 145);
+  ctx.closePath();
+  ctx.fill();
+
+  // subtle evergreen silhouette line
+  ctx.fillStyle = '#23312b';
+  for (let i = 0; i < 18; i++) {
+    const tx = -20 + i * 15;
+    const base =
+      tx < 25
+        ? 152 - (tx + 20) * 0.35
+        : tx < 120
+          ? 132 + Math.abs(tx - 72) * 0.24
+          : 138 + (tx - 120) * 0.18;
+    const th = 5 + (i % 3) * 2;
+    ctx.beginPath();
+    ctx.moveTo(tx + 3, base - th - 4);
+    ctx.lineTo(tx - 1, base - th + 3);
+    ctx.lineTo(tx + 7, base - th + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(tx + 2, base - th + 2, 2, th - 2);
+  }
   ctx.restore();
 }
 
@@ -507,6 +704,10 @@ export default function LookoutGame() {
   const heldDirRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
+  const goatsRef = useRef<Goat[]>([
+    {x: 2 * TILE, y: 34 * TILE, dir: 1, minX: 1 * TILE, maxX: 6 * TILE, speed: 0.008, bob: 0},
+    {x: 10 * TILE, y: 32 * TILE, dir: -1, minX: 8 * TILE, maxX: 12 * TILE, speed: 0.006, bob: 1},
+  ]);
 
   const resetGame = () => {
     posRef.current = {...SPAWN};
@@ -605,6 +806,7 @@ export default function LookoutGame() {
       ctx.fillStyle = 'rgba(20, 18, 40, 0.30)';
       ctx.fillRect(0, 0, MAP_W, MAP_H);
       drawLanterns(ctx);
+      for (const goat of goatsRef.current) drawGoat(ctx, goat);
       drawNPC(ctx, NPC.x, NPC.y);
       drawPlayer(ctx, v.x, v.y, dirRef.current, stepRef.current);
       if (wonRef.current && phaseRef.current !== 'dead') {
@@ -613,6 +815,7 @@ export default function LookoutGame() {
         drawSpeechBubble(ctx, NPC, msg);
       }
       ctx.restore();
+      drawFog(ctx, camX, camY, time);
 
       if (phaseRef.current === 'dead') {
         ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -691,6 +894,19 @@ export default function LookoutGame() {
         }
       }
 
+      // wander goats
+      for (const goat of goatsRef.current) {
+        goat.x += goat.dir * goat.speed * dt;
+        goat.bob += dt * 0.01;
+        if (goat.x <= goat.minX) {
+          goat.x = goat.minX;
+          goat.dir = 1;
+        } else if (goat.x >= goat.maxX) {
+          goat.x = goat.maxX;
+          goat.dir = -1;
+        }
+      }
+
       draw(time);
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -756,6 +972,7 @@ export default function LookoutGame() {
       onPointerDown={() => {
         if (phaseRef.current === 'dead') resetGame();
       }}
+      onContextMenu={(e) => e.preventDefault()}
       style={{
         minHeight: '100dvh',
         margin: 0,
@@ -768,6 +985,11 @@ export default function LookoutGame() {
         background: '#111827',
         color: '#e5e7eb',
         fontFamily: '"Courier New", Courier, monospace',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+        WebkitTapHighlightColor: 'transparent',
+        touchAction: 'manipulation',
       }}
     >
       <Link
