@@ -1015,6 +1015,7 @@ export default function LookoutGame() {
 
   return (
     <main
+      className="lookout-game"
       onPointerDown={() => {
         startAudio();
         if (phaseRef.current === 'dead') resetGame();
@@ -1037,6 +1038,15 @@ export default function LookoutGame() {
         touchAction: 'manipulation',
       }}
     >
+      <style>{`
+        .lookout-game, .lookout-game * {
+          -webkit-user-select: none !important;
+          user-select: none !important;
+          -webkit-touch-callout: none !important;
+          -webkit-tap-highlight-color: transparent !important;
+          touch-action: manipulation;
+        }
+      `}</style>
       <Link
         to="/"
         style={{
