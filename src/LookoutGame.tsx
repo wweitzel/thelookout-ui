@@ -270,20 +270,6 @@ function drawPlayer(
     // hair
     ctx.fillStyle = '#1e2a38';
     ctx.fillRect(px + 10, py + 7, 6, 2);
-    // X eyes (two eyes)
-    ctx.fillStyle = '#6a1010';
-    // left eye X
-    ctx.fillRect(px + 10, py + 9, 1, 1);
-    ctx.fillRect(px + 12, py + 9, 1, 1);
-    ctx.fillRect(px + 11, py + 10, 1, 1);
-    ctx.fillRect(px + 10, py + 11, 1, 1);
-    ctx.fillRect(px + 12, py + 11, 1, 1);
-    // right eye X
-    ctx.fillRect(px + 13, py + 9, 1, 1);
-    ctx.fillRect(px + 15, py + 9, 1, 1);
-    ctx.fillRect(px + 14, py + 10, 1, 1);
-    ctx.fillRect(px + 13, py + 11, 1, 1);
-    ctx.fillRect(px + 15, py + 11, 1, 1);
     // legs
     ctx.fillStyle = '#2e3a4a';
     ctx.fillRect(px + 0, py + 12, 4, 2);
