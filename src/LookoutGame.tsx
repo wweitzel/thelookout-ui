@@ -578,23 +578,20 @@ function drawBreath(ctx: CanvasRenderingContext2D, puffs: BreathPuff[]) {
   for (const p of puffs) {
     if (p.age < 0 || p.age >= p.life) continue;
     const t = p.age / p.life;
-    const fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-    const alpha = Math.max(0, Math.min(1, fade)) * 0.85;
-    const size = t < 0.28 ? 1 : t < 0.62 ? 2 : 3;
+    const fade = t < 0.18 ? t / 0.18 : 1 - (t - 0.18) / 0.82;
+    const alpha = Math.max(0, Math.min(1, fade)) * 0.72;
+    const size = t < 0.45 ? 1 : 2;
     const x = Math.round(p.x);
     const y = Math.round(p.y);
-    // soft cool outer mist
-    ctx.fillStyle = `rgba(190, 218, 234, ${(alpha * 0.5).toFixed(3)})`;
-    ctx.fillRect(x - 1, y - 1, size + 2, size + 1);
-    // bright pixel core
+    // faint cool halo close to the face
+    ctx.fillStyle = `rgba(190, 218, 234, ${(alpha * 0.38).toFixed(3)})`;
+    ctx.fillRect(x - 1, y, size + 2, size);
+    // soft pixel core
     ctx.fillStyle = `rgba(238, 248, 252, ${alpha.toFixed(3)})`;
     ctx.fillRect(x, y, size, size);
-    if (size >= 2) {
-      ctx.fillRect(x + 1, y - 1, size - 1, 1);
-    }
-    // crisp cold sparkle on the freshest puff
-    if (p.sparkle && t < 0.45) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`;
+    // brief crisp highlight on the freshest puff
+    if (p.sparkle && t < 0.35) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.9).toFixed(3)})`;
       ctx.fillRect(x, y, 1, 1);
     }
   }
@@ -1139,6 +1136,7 @@ export default function LookoutGame() {
   const starTriggeredRef = useRef(false);
   const breathRef = useRef<BreathPuff[]>([]);
   const breathTimerRef = useRef(0);
+  const npcBreathTimerRef = useRef(600);
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>(DEFAULT_PLAYER_COLOR);
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -1163,6 +1161,7 @@ export default function LookoutGame() {
     starTriggeredRef.current = false;
     breathRef.current = [];
     breathTimerRef.current = 0;
+    npcBreathTimerRef.current = 600;
     bloodStainsRef.current = [];
   };
 
@@ -1716,49 +1715,70 @@ export default function LookoutGame() {
         }
       }
 
-      // visible cold breath once the player reaches the top
+      // subtle cold breath: lingers close to the mouth for player and summit NPC
       const breath = breathRef.current;
+      const emitBreath = (
+        baseX: number,
+        baseY: number,
+        ox: number,
+        oy: number,
+        vxBase: number,
+        vyBase: number
+      ) => {
+        for (let i = 0; i < 2; i++) {
+          breath.push({
+            x: baseX + ox + (Math.random() - 0.5),
+            y: baseY + oy + (Math.random() - 0.5),
+            vx: vxBase + (Math.random() - 0.5) * 0.004,
+            vy: vyBase - Math.random() * 0.003,
+            age: -i * 110,
+            life: 700 + Math.random() * 240,
+            sparkle: i === 0 && Math.random() < 0.6,
+          });
+        }
+        if (breath.length > 40) breath.splice(0, breath.length - 40);
+      };
+
       if (wonRef.current && phaseRef.current === 'play') {
         breathTimerRef.current -= dt;
         if (breathTimerRef.current <= 0) {
-          breathTimerRef.current = 1050 + Math.random() * 350;
+          breathTimerRef.current = 1000 + Math.random() * 300;
           const v = visualRef.current;
           const dir = dirRef.current;
           let ox = 8;
           let oy = 7;
-          let vx = (Math.random() - 0.5) * 0.012;
-          let vy = -0.022;
+          let vx = (Math.random() - 0.5) * 0.004;
+          let vy = -0.008;
           if (dir === 1) {
-            ox = 11;
-            vx = 0.032;
+            ox = 10;
+            vx = 0.006;
           } else if (dir === 3) {
-            ox = 5;
-            vx = -0.032;
+            ox = 6;
+            vx = -0.006;
           } else if (dir === 2) {
-            oy = 3;
-            vy = -0.03;
+            oy = 5;
+            vy = -0.009;
           }
-          for (let i = 0; i < 3; i++) {
-            breath.push({
-              x: v.x + ox + (Math.random() - 0.5) * 2,
-              y: v.y + oy + (Math.random() - 0.5) * 2,
-              vx: vx + (Math.random() - 0.5) * 0.014,
-              vy: vy - Math.random() * 0.008,
-              age: -i * 90,
-              life: 850 + Math.random() * 300,
-              sparkle: i === 0,
-            });
-          }
-          if (breath.length > 40) breath.splice(0, breath.length - 40);
+          emitBreath(v.x, v.y, ox, oy, vx, vy);
         }
       }
+
+      npcBreathTimerRef.current -= dt;
+      if (npcBreathTimerRef.current <= 0) {
+        npcBreathTimerRef.current = 1250 + Math.random() * 450;
+        const npcX = NPC.x * TILE;
+        const npcY = NPC.y * TILE;
+        const toward = visualRef.current.x < npcX ? -1 : 1;
+        emitBreath(npcX, npcY, 7, 8, toward * 0.004, -0.008);
+      }
+
       for (let i = breath.length - 1; i >= 0; i--) {
         const p = breath[i];
         p.age += dt;
         if (p.age < 0) continue;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vy -= 0.000004 * dt;
+        p.vy -= 0.000002 * dt;
         if (p.age >= p.life) breath.splice(i, 1);
       }
 
