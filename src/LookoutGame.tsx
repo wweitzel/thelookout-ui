@@ -249,39 +249,46 @@ function drawPlayer(
   const bob = step % 2 === 0 ? 0 : 1;
 
   if (dead) {
-    ctx.save();
-    ctx.globalAlpha = 0.85;
     // blood pool
     ctx.fillStyle = '#8a1f1a';
-    ctx.fillRect(px + 1, py + 13, 14, 3);
-    ctx.fillRect(px + 3, py + 12, 8, 1);
+    ctx.fillRect(px + 2, py + 14, 12, 2);
+    ctx.fillRect(px + 4, py + 13, 7, 1);
     ctx.fillStyle = '#b22a24';
-    ctx.fillRect(px + 4, py + 13, 5, 1);
-    ctx.fillRect(px + 10, py + 14, 3, 1);
+    ctx.fillRect(px + 5, py + 14, 4, 1);
 
-    // fallen body
-    ctx.fillStyle = jacket;
-    ctx.fillRect(px + 1, py + 10, 10, 4);
-    ctx.fillStyle = shadeColor(jacket, -28);
-    ctx.fillRect(px + 6, py + 10, 2, 4);
-    // head (bigger so X eyes read)
-    ctx.fillStyle = '#e0b888';
-    ctx.fillRect(px + 10, py + 8, 6, 5);
-    // hair
-    ctx.fillStyle = '#1e2a38';
-    ctx.fillRect(px + 10, py + 7, 6, 2);
-    // closed eye
-    ctx.fillStyle = '#3a2a20';
-    ctx.fillRect(px + 12, py + 10, 2, 1);
+    // body (slumped)
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(px + 3, py + 14, 10, 2);
     // legs
     ctx.fillStyle = '#2e3a4a';
-    ctx.fillRect(px + 0, py + 12, 4, 2);
-    ctx.fillRect(px + 1, py + 14, 3, 1);
-    // blood splatter
+    ctx.fillRect(px + 4, py + 12, 3, 3);
+    ctx.fillRect(px + 9, py + 12, 3, 3);
+    ctx.fillStyle = '#5a3e2a';
+    ctx.fillRect(px + 4, py + 14, 3, 1);
+    ctx.fillRect(px + 9, py + 14, 3, 1);
+    // jacket
+    ctx.fillStyle = shadeColor(jacket, -20);
+    ctx.fillRect(px + 4, py + 8, 8, 5);
+    ctx.fillStyle = shadeColor(jacket, -45);
+    ctx.fillRect(px + 7, py + 8, 2, 5);
+    // collar
+    ctx.fillStyle = '#cfcfc8';
+    ctx.fillRect(px + 6, py + 8, 2, 1);
+    // head slumped
+    ctx.fillStyle = '#d8b088';
+    ctx.fillRect(px + 4, py + 4, 8, 5);
+    // hair
+    ctx.fillStyle = '#1e2a38';
+    ctx.fillRect(px + 3, py + 2, 10, 3);
+    ctx.fillRect(px + 3, py + 4, 2, 2);
+    ctx.fillRect(px + 11, py + 4, 2, 2);
+    // closed eyes
+    ctx.fillStyle = '#3a2a20';
+    ctx.fillRect(px + 5, py + 6, 2, 1);
+    ctx.fillRect(px + 9, py + 6, 2, 1);
+    // small blood
     ctx.fillStyle = '#c03028';
-    ctx.fillRect(px + 8, py + 11, 1, 1);
-    ctx.fillRect(px + 14, py + 13, 1, 1);
-    ctx.restore();
+    ctx.fillRect(px + 9, py + 9, 1, 1);
     return;
   }
 
