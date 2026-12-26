@@ -641,6 +641,55 @@ function drawBear(
   }
 }
 
+function drawHawk(
+  ctx: CanvasRenderingContext2D,
+  hawk: {x: number; y: number; dir: 1 | -1; active: boolean; flap: number}
+) {
+  if (!hawk.active) return;
+  const px = Math.round(hawk.x);
+  const py = Math.round(hawk.y);
+  const wingUp = Math.floor(hawk.flap / 180) % 2 === 0;
+
+  ctx.save();
+  ctx.translate(px + 8, py + 4);
+  ctx.scale(hawk.dir, 1);
+
+  // body
+  ctx.fillStyle = '#5a4638';
+  ctx.fillRect(-7, -1, 12, 3);
+  ctx.fillStyle = '#7a6252';
+  ctx.fillRect(-5, -1, 7, 2);
+
+  // head
+  ctx.fillStyle = '#d8d0c0';
+  ctx.fillRect(4, -2, 3, 3);
+  // beak
+  ctx.fillStyle = '#d8a040';
+  ctx.fillRect(7, -1, 2, 1);
+  // eye
+  ctx.fillStyle = '#1a1a18';
+  ctx.fillRect(5, -1, 1, 1);
+
+  // tail
+  ctx.fillStyle = '#4a3a30';
+  ctx.fillRect(-9, -1, 3, 2);
+  ctx.fillRect(-10, wingUp ? -2 : 0, 2, 1);
+
+  // wings
+  ctx.fillStyle = '#6a5648';
+  if (wingUp) {
+    ctx.fillRect(-3, -5, 6, 2);
+    ctx.fillRect(-1, -7, 3, 2);
+    ctx.fillRect(-4, -4, 1, 1);
+  } else {
+    ctx.fillRect(-3, 2, 6, 2);
+    ctx.fillRect(-1, 4, 3, 2);
+    ctx.fillRect(-4, 2, 1, 1);
+  }
+
+  ctx.restore();
+}
+
 function drawGoat(ctx: CanvasRenderingContext2D, goat: Goat) {
   const px = Math.round(goat.x);
   const py = Math.round(goat.y);
@@ -884,6 +933,9 @@ export default function LookoutGame() {
   type Bear = {x: number; y: number; dir: 1 | -1; active: boolean; moving: boolean};
   const bearRef = useRef<Bear>({x: -32, y: 35 * TILE, dir: 1, active: false, moving: false});
   const bearEatRef = useRef(0); // seconds of contact, 0..2
+  type Hawk = {x: number; y: number; dir: 1 | -1; speed: number; active: boolean; flap: number};
+  const hawkRef = useRef<Hawk>({x: -40, y: 0, dir: 1, speed: 0.09, active: false, flap: 0});
+  const hawkTriggeredRef = useRef(false);
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>(DEFAULT_PLAYER_COLOR);
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -902,6 +954,8 @@ export default function LookoutGame() {
     heldKeysRef.current.clear();
     heldDirRef.current = null;
     bearEatRef.current = 0;
+    hawkRef.current.active = false;
+    hawkTriggeredRef.current = false;
   };
 
   const ensureAudio = () => {
@@ -1108,6 +1162,7 @@ export default function LookoutGame() {
       drawLanterns(ctx);
       for (const goat of goatsRef.current) drawGoat(ctx, goat);
       drawBear(ctx, bearRef.current, bearEatRef.current > 0.05, time);
+      drawHawk(ctx, hawkRef.current);
       drawNPC(ctx, NPC.x, NPC.y);
       // remote players
       for (const rp of remotePlayersRef.current.values()) {
@@ -1251,6 +1306,33 @@ export default function LookoutGame() {
       } else {
         // let vignette fade
         bearEatRef.current = Math.max(0, bearEatRef.current - dt / 800);
+      }
+
+      // hawk/eagle flyby halfway up ladder
+      if (!hawkTriggeredRef.current && phaseRef.current === 'play') {
+        const py = visualRef.current.y / TILE;
+        if (py <= 20 && py > 5) {
+          hawkTriggeredRef.current = true;
+          const fromLeft = Math.random() < 0.5;
+          hawkRef.current = {
+            x: fromLeft ? -30 : MAP_W + 30,
+            y: visualRef.current.y - 18,
+            dir: fromLeft ? 1 : -1,
+            speed: 0.08 + Math.random() * 0.03,
+            active: true,
+            flap: 0,
+          };
+        }
+      }
+      const hawk = hawkRef.current;
+      if (hawk.active) {
+        hawk.x += hawk.dir * hawk.speed * dt;
+        hawk.flap += dt;
+        // slight bob
+        hawk.y += Math.sin(hawk.flap * 0.004) * 0.08;
+        if (hawk.x < -60 || hawk.x > MAP_W + 60) {
+          hawk.active = false;
+        }
       }
 
       // send multiplayer state (throttled)
