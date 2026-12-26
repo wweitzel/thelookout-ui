@@ -564,6 +564,42 @@ type Goat = {
   bob: number;
 };
 
+type BreathPuff = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  sparkle: boolean;
+};
+
+function drawBreath(ctx: CanvasRenderingContext2D, puffs: BreathPuff[]) {
+  for (const p of puffs) {
+    if (p.age < 0 || p.age >= p.life) continue;
+    const t = p.age / p.life;
+    const fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
+    const alpha = Math.max(0, Math.min(1, fade)) * 0.85;
+    const size = t < 0.28 ? 1 : t < 0.62 ? 2 : 3;
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    // soft cool outer mist
+    ctx.fillStyle = `rgba(190, 218, 234, ${(alpha * 0.5).toFixed(3)})`;
+    ctx.fillRect(x - 1, y - 1, size + 2, size + 1);
+    // bright pixel core
+    ctx.fillStyle = `rgba(238, 248, 252, ${alpha.toFixed(3)})`;
+    ctx.fillRect(x, y, size, size);
+    if (size >= 2) {
+      ctx.fillRect(x + 1, y - 1, size - 1, 1);
+    }
+    // crisp cold sparkle on the freshest puff
+    if (p.sparkle && t < 0.45) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
 function drawFog(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number) {
   ctx.save();
   ctx.translate(-Math.round(camX), -Math.round(camY));
@@ -1101,6 +1137,8 @@ export default function LookoutGame() {
   type Star = {x: number; y: number; vx: number; vy: number; life: number; active: boolean};
   const starRef = useRef<Star>({x: 0, y: 0, vx: 0, vy: 0, life: 0, active: false});
   const starTriggeredRef = useRef(false);
+  const breathRef = useRef<BreathPuff[]>([]);
+  const breathTimerRef = useRef(0);
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>(DEFAULT_PLAYER_COLOR);
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -1123,6 +1161,8 @@ export default function LookoutGame() {
     hawkTriggeredRef.current = false;
     starRef.current.active = false;
     starTriggeredRef.current = false;
+    breathRef.current = [];
+    breathTimerRef.current = 0;
     bloodStainsRef.current = [];
   };
 
@@ -1453,6 +1493,7 @@ export default function LookoutGame() {
         myColorRef.current,
         phaseRef.current === 'dead'
       );
+      drawBreath(ctx, breathRef.current);
       // blood splash when bear is eating someone
       if (bearRef.current.active) {
         if (bearEatRef.current > 0.05 && phaseRef.current !== 'dead') {
@@ -1673,6 +1714,52 @@ export default function LookoutGame() {
         if (star.life <= 0 || star.x < -50 || star.x > MAP_W + 50 || star.y > 100) {
           star.active = false;
         }
+      }
+
+      // visible cold breath once the player reaches the top
+      const breath = breathRef.current;
+      if (wonRef.current && phaseRef.current === 'play') {
+        breathTimerRef.current -= dt;
+        if (breathTimerRef.current <= 0) {
+          breathTimerRef.current = 1050 + Math.random() * 350;
+          const v = visualRef.current;
+          const dir = dirRef.current;
+          let ox = 8;
+          let oy = 7;
+          let vx = (Math.random() - 0.5) * 0.012;
+          let vy = -0.022;
+          if (dir === 1) {
+            ox = 11;
+            vx = 0.032;
+          } else if (dir === 3) {
+            ox = 5;
+            vx = -0.032;
+          } else if (dir === 2) {
+            oy = 3;
+            vy = -0.03;
+          }
+          for (let i = 0; i < 3; i++) {
+            breath.push({
+              x: v.x + ox + (Math.random() - 0.5) * 2,
+              y: v.y + oy + (Math.random() - 0.5) * 2,
+              vx: vx + (Math.random() - 0.5) * 0.014,
+              vy: vy - Math.random() * 0.008,
+              age: -i * 90,
+              life: 850 + Math.random() * 300,
+              sparkle: i === 0,
+            });
+          }
+          if (breath.length > 40) breath.splice(0, breath.length - 40);
+        }
+      }
+      for (let i = breath.length - 1; i >= 0; i--) {
+        const p = breath[i];
+        p.age += dt;
+        if (p.age < 0) continue;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy -= 0.000004 * dt;
+        if (p.age >= p.life) breath.splice(i, 1);
       }
 
       // send multiplayer state (throttled)
