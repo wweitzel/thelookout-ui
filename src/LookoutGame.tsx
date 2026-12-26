@@ -433,10 +433,10 @@ function drawTowerStructure(ctx: CanvasRenderingContext2D) {
 
     // diagonal cross brace
     if (y % 56 > 8 && y % 56 < 44) {
-      const braceT = (y % 56 - 8) / 36;
-      const bx1 = Math.round((lx + 4) + (rx - (lx + 4)) * braceT);
-      const bx2 = Math.round((rx) - (rx - (lx + 4)) * braceT);
-      if ((y % 4) === 0) {
+      const braceT = ((y % 56) - 8) / 36;
+      const bx1 = Math.round(lx + 4 + (rx - (lx + 4)) * braceT);
+      const bx2 = Math.round(rx - (rx - (lx + 4)) * braceT);
+      if (y % 4 === 0) {
         ctx.fillStyle = 'rgba(120,86,56,0.45)';
         ctx.fillRect(bx1, y, 1, 1);
         ctx.fillRect(bx2, y, 1, 1);
@@ -1152,13 +1152,16 @@ export default function LookoutGame() {
     if (!audioLoadingRef.current) {
       audioLoadingRef.current = fetch('/lookout-audio.m4a')
         .then((r) => r.arrayBuffer())
-        .then((buf) => new Promise<AudioBuffer>((resolve, reject) => {
-          // Safari/iOS uses callback-style decodeAudioData in some cases
-          const p = ctx.decodeAudioData(buf.slice(0), resolve, reject);
-          if (p && typeof (p as Promise<AudioBuffer>).then === 'function') {
-            (p as Promise<AudioBuffer>).then(resolve).catch(reject);
-          }
-        }))
+        .then(
+          (buf) =>
+            new Promise<AudioBuffer>((resolve, reject) => {
+              // Safari/iOS uses callback-style decodeAudioData in some cases
+              const p = ctx.decodeAudioData(buf.slice(0), resolve, reject);
+              if (p && typeof (p as Promise<AudioBuffer>).then === 'function') {
+                (p as Promise<AudioBuffer>).then(resolve).catch(reject);
+              }
+            })
+        )
         .then((decoded) => {
           audioBufferRef.current = decoded;
         })
