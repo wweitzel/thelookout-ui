@@ -261,25 +261,29 @@ function drawPlayer(
 
     // fallen body
     ctx.fillStyle = jacket;
-    ctx.fillRect(px + 2, py + 10, 10, 4);
+    ctx.fillRect(px + 1, py + 10, 10, 4);
     ctx.fillStyle = shadeColor(jacket, -28);
-    ctx.fillRect(px + 7, py + 10, 2, 4);
-    // head
+    ctx.fillRect(px + 6, py + 10, 2, 4);
+    // head (bigger so X eyes read)
     ctx.fillStyle = '#e0b888';
-    ctx.fillRect(px + 10, py + 9, 4, 4);
+    ctx.fillRect(px + 10, py + 8, 6, 5);
     // hair
     ctx.fillStyle = '#1e2a38';
-    ctx.fillRect(px + 10, py + 8, 5, 2);
-    // X eyes
-    ctx.fillStyle = '#2a0a0a';
-    // left X
-    ctx.fillRect(px + 11, py + 9, 1, 1);
-    ctx.fillRect(px + 12, py + 10, 1, 1);
-    ctx.fillRect(px + 11, py + 11, 1, 1);
-    // right X
+    ctx.fillRect(px + 10, py + 7, 6, 2);
+    // X eyes (two eyes)
+    ctx.fillStyle = '#6a1010';
+    // left eye X
+    ctx.fillRect(px + 10, py + 9, 1, 1);
+    ctx.fillRect(px + 12, py + 9, 1, 1);
+    ctx.fillRect(px + 11, py + 10, 1, 1);
+    ctx.fillRect(px + 10, py + 11, 1, 1);
+    ctx.fillRect(px + 12, py + 11, 1, 1);
+    // right eye X
     ctx.fillRect(px + 13, py + 9, 1, 1);
-    ctx.fillRect(px + 12, py + 10, 1, 1);
+    ctx.fillRect(px + 15, py + 9, 1, 1);
+    ctx.fillRect(px + 14, py + 10, 1, 1);
     ctx.fillRect(px + 13, py + 11, 1, 1);
+    ctx.fillRect(px + 15, py + 11, 1, 1);
     // legs
     ctx.fillStyle = '#2e3a4a';
     ctx.fillRect(px + 0, py + 12, 4, 2);
