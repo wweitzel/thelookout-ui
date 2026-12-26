@@ -641,6 +641,28 @@ function drawBear(
   }
 }
 
+function drawShootingStar(
+  ctx: CanvasRenderingContext2D,
+  star: {x: number; y: number; vx: number; vy: number; life: number; active: boolean}
+) {
+  if (!star.active) return;
+  const x = Math.round(star.x);
+  const y = Math.round(star.y);
+  const tailDir = star.vx >= 0 ? -1 : 1;
+  // tail
+  ctx.fillStyle = 'rgba(255, 244, 214, 0.35)';
+  ctx.fillRect(x + tailDir * 10, y - 1, 4, 1);
+  ctx.fillStyle = 'rgba(255, 236, 180, 0.6)';
+  ctx.fillRect(x + tailDir * 5, y, 5, 1);
+  ctx.fillStyle = 'rgba(255, 248, 220, 0.85)';
+  ctx.fillRect(x + tailDir * 2, y, 3, 1);
+  // head
+  ctx.fillStyle = '#fff8dc';
+  ctx.fillRect(x, y, 2, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, 1, 1);
+}
+
 function drawHawk(
   ctx: CanvasRenderingContext2D,
   hawk: {x: number; y: number; dir: 1 | -1; active: boolean; flap: number}
@@ -936,6 +958,9 @@ export default function LookoutGame() {
   type Hawk = {x: number; y: number; dir: 1 | -1; speed: number; active: boolean; flap: number};
   const hawkRef = useRef<Hawk>({x: -40, y: 0, dir: 1, speed: 0.09, active: false, flap: 0});
   const hawkTriggeredRef = useRef(false);
+  type Star = {x: number; y: number; vx: number; vy: number; life: number; active: boolean};
+  const starRef = useRef<Star>({x: 0, y: 0, vx: 0, vy: 0, life: 0, active: false});
+  const starTriggeredRef = useRef(false);
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>(DEFAULT_PLAYER_COLOR);
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -956,6 +981,8 @@ export default function LookoutGame() {
     bearEatRef.current = 0;
     hawkRef.current.active = false;
     hawkTriggeredRef.current = false;
+    starRef.current.active = false;
+    starTriggeredRef.current = false;
   };
 
   const ensureAudio = () => {
@@ -1151,6 +1178,7 @@ export default function LookoutGame() {
 
       ctx.save();
       ctx.translate(-Math.round(camX), -Math.round(camY));
+      drawShootingStar(ctx, starRef.current);
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           drawTile(ctx, MAP[y][x], x, y);
@@ -1332,6 +1360,29 @@ export default function LookoutGame() {
         hawk.y += Math.sin(hawk.flap * 0.004) * 0.08;
         if (hawk.x < -60 || hawk.x > MAP_W + 60) {
           hawk.active = false;
+        }
+      }
+
+      // shooting star when player reaches the top
+      if (wonRef.current && !starTriggeredRef.current) {
+        starTriggeredRef.current = true;
+        const fromLeft = Math.random() < 0.5;
+        starRef.current = {
+          x: fromLeft ? -10 : MAP_W + 10,
+          y: 8 + Math.random() * 18,
+          vx: (fromLeft ? 1 : -1) * (0.16 + Math.random() * 0.05),
+          vy: 0.03 + Math.random() * 0.02,
+          life: 1,
+          active: true,
+        };
+      }
+      const star = starRef.current;
+      if (star.active) {
+        star.x += star.vx * dt;
+        star.y += star.vy * dt;
+        star.life -= dt * 0.0006;
+        if (star.life <= 0 || star.x < -40 || star.x > MAP_W + 40 || star.y > 90) {
+          star.active = false;
         }
       }
 
