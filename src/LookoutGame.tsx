@@ -81,6 +81,27 @@ function isSolid(x: number, y: number) {
   return SOLID.has(MAP[y][x]);
 }
 
+function isBearBlocked(px: number, py: number) {
+  // bear hitbox in pixels
+  const points = [
+    [px + 2, py + 5],
+    [px + 15, py + 5],
+    [px + 2, py + 15],
+    [px + 15, py + 15],
+    [px + 8, py + 10],
+  ];
+  for (const [x, y] of points) {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    // allow off-map so bear can enter from outside
+    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) continue;
+    const t = MAP[ty][tx];
+    // same solids as player, plus ladder (bear can't go up ladder)
+    if (SOLID.has(t) || t === 5) return true;
+  }
+  return false;
+}
+
 function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number) {
   const px = x * TILE;
   const py = y * TILE;
@@ -500,6 +521,103 @@ function drawFog(ctx: CanvasRenderingContext2D, camX: number, camY: number, time
   ctx.restore();
 }
 
+function drawBear(
+  ctx: CanvasRenderingContext2D,
+  bear: {x: number; y: number; dir: number; active: boolean; moving: boolean},
+  eating: boolean,
+  time: number
+) {
+  if (!bear.active) return;
+  const px = Math.round(bear.x);
+  const py = Math.round(bear.y);
+  const moving = bear.moving && !eating;
+  const walk = Math.floor(time / (eating ? 100 : 140)) % 2;
+  const bounce = eating ? (walk === 0 ? -1 : 0) : moving ? (walk === 0 ? 0 : -1) : 0;
+  const lunge = eating ? bear.dir * 2 : 0;
+  const legFrame = moving || eating ? walk : 0;
+
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillRect(px + 1, py + 14, 18, 2);
+
+  // back fur / hump
+  ctx.fillStyle = '#4a2f1d';
+  ctx.fillRect(px + 2 + lunge, py + 4 + bounce, 14, 10);
+  ctx.fillStyle = '#5a3a24';
+  ctx.fillRect(px + 3 + lunge, py + 5 + bounce, 11, 7);
+
+  // legs
+  ctx.fillStyle = '#3a2416';
+  const legA = legFrame === 0 ? 0 : 1;
+  const legB = legFrame === 0 ? 1 : 0;
+  ctx.fillRect(px + 3 + lunge, py + 13 + bounce + legA, 3, 3 - legA);
+  ctx.fillRect(px + 12 + lunge, py + 13 + bounce + legB, 3, 3 - legB);
+  ctx.fillRect(px + 5 + lunge, py + 13 + bounce + legB, 2, 2);
+  ctx.fillRect(px + 10 + lunge, py + 13 + bounce + legA, 2, 2);
+  // claws
+  ctx.fillStyle = '#c8b8a0';
+  ctx.fillRect(px + 3 + lunge, py + 15 + bounce, 1, 1);
+  ctx.fillRect(px + 5 + lunge, py + 15 + bounce, 1, 1);
+  ctx.fillRect(px + 12 + lunge, py + 15 + bounce, 1, 1);
+  ctx.fillRect(px + 14 + lunge, py + 15 + bounce, 1, 1);
+
+  // head
+  const hx = bear.dir === 1 ? px + 14 + lunge : px - 2 + lunge;
+  ctx.fillStyle = '#4a2f1d';
+  ctx.fillRect(hx, py + 3 + bounce, 7, 7);
+  ctx.fillStyle = '#5c3d27';
+  ctx.fillRect(hx + 1, py + 4 + bounce, 5, 5);
+
+  // ears
+  ctx.fillStyle = '#3a2416';
+  ctx.fillRect(hx + 1, py + 1 + bounce, 2, 2);
+  ctx.fillRect(hx + 5, py + 1 + bounce, 2, 2);
+
+  // snout
+  ctx.fillStyle = '#8a6848';
+  ctx.fillRect(bear.dir === 1 ? hx + 4 : hx - 1, py + 6 + bounce, 4, 4);
+
+  // angry brow
+  ctx.fillStyle = '#2a1a12';
+  if (bear.dir === 1) {
+    ctx.fillRect(hx + 3, py + 4 + bounce, 2, 1);
+    ctx.fillRect(hx + 5, py + 5 + bounce, 1, 1);
+  } else {
+    ctx.fillRect(hx + 3, py + 4 + bounce, 2, 1);
+    ctx.fillRect(hx + 2, py + 5 + bounce, 1, 1);
+  }
+
+  // eye (red)
+  ctx.fillStyle = '#d84838';
+  ctx.fillRect(bear.dir === 1 ? hx + 4 : hx + 2, py + 5 + bounce, 1, 1);
+
+  // nose
+  ctx.fillStyle = '#1a1410';
+  ctx.fillRect(bear.dir === 1 ? hx + 7 : hx - 1, py + 7 + bounce, 1, 1);
+
+  // mouth / teeth
+  ctx.fillStyle = '#2a1a12';
+  ctx.fillRect(bear.dir === 1 ? hx + 5 : hx, py + 9 + bounce, 3, 1);
+  if (eating || Math.floor(time / 300) % 4 === 0) {
+    ctx.fillStyle = '#e8e0d0';
+    ctx.fillRect(bear.dir === 1 ? hx + 5 : hx + 2, py + 9 + bounce, 1, 1);
+    ctx.fillRect(bear.dir === 1 ? hx + 7 : hx, py + 9 + bounce, 1, 1);
+    ctx.fillStyle = '#a04030';
+    ctx.fillRect(bear.dir === 1 ? hx + 6 : hx + 1, py + 10 + bounce, 1, 1);
+  }
+
+  // front paw swipe when eating
+  if (eating) {
+    ctx.fillStyle = '#4a2f1d';
+    const pawY = py + 9 + bounce + (Math.floor(time / 120) % 2 === 0 ? -2 : 2);
+    const pawX = bear.dir === 1 ? hx + 2 : hx + 2;
+    ctx.fillRect(pawX, pawY, 3, 2);
+    ctx.fillStyle = '#c8b8a0';
+    ctx.fillRect(pawX, pawY + 1, 1, 1);
+    ctx.fillRect(pawX + 2, pawY + 1, 1, 1);
+  }
+}
+
 function drawGoat(ctx: CanvasRenderingContext2D, goat: Goat) {
   const px = Math.round(goat.x);
   const py = Math.round(goat.y);
@@ -740,6 +858,18 @@ export default function LookoutGame() {
     {x: 2 * TILE, y: 34 * TILE, dir: 1, minX: 1 * TILE, maxX: 6 * TILE, speed: 0.008, bob: 0},
     {x: 10 * TILE, y: 32 * TILE, dir: -1, minX: 8 * TILE, maxX: 12 * TILE, speed: 0.006, bob: 1},
   ]);
+  type Bear = {x: number; y: number; dir: 1 | -1; speed: number; active: boolean; moving: boolean};
+  const bearRef = useRef<Bear>({
+    x: -32,
+    y: 35 * TILE,
+    dir: 1,
+    speed: 0.035,
+    active: false,
+    moving: false,
+  });
+  const bearEatRef = useRef(0); // seconds of contact, 0..2
+  const nextBearSpawnRef = useRef<number>(0);
+  const activityStartRef = useRef<number | null>(null);
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>('#2f6f8f');
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -757,6 +887,11 @@ export default function LookoutGame() {
     phaseRef.current = 'play';
     heldKeysRef.current.clear();
     heldDirRef.current = null;
+    bearRef.current.active = false;
+    bearRef.current.moving = false;
+    bearEatRef.current = 0;
+    nextBearSpawnRef.current = 0;
+    activityStartRef.current = null;
   };
 
   const ensureAudio = () => {
@@ -778,6 +913,34 @@ export default function LookoutGame() {
         // autoplay may be blocked until a user gesture
       });
     }
+  };
+
+  const spawnBear = () => {
+    const side = Math.floor(Math.random() * 4); // 0 left,1 right,2 top,3 bottom
+    let x = 0;
+    let y = 0;
+    if (side === 0) {
+      x = -28;
+      y = Math.random() * MAP_H;
+    } else if (side === 1) {
+      x = MAP_W + 12;
+      y = Math.random() * MAP_H;
+    } else if (side === 2) {
+      x = Math.random() * MAP_W;
+      y = -28;
+    } else {
+      x = Math.random() * MAP_W;
+      y = MAP_H + 12;
+    }
+    bearRef.current = {
+      x,
+      y,
+      dir: x < MAP_W / 2 ? 1 : -1,
+      speed: 0.04 + Math.random() * 0.012,
+      active: true,
+      moving: false,
+    };
+    bearEatRef.current = 0;
   };
 
   const getHeldDirection = () => {
@@ -945,6 +1108,7 @@ export default function LookoutGame() {
       ctx.fillRect(0, 0, MAP_W, MAP_H);
       drawLanterns(ctx);
       for (const goat of goatsRef.current) drawGoat(ctx, goat);
+      drawBear(ctx, bearRef.current, bearEatRef.current > 0.05, time);
       drawNPC(ctx, NPC.x, NPC.y);
       // remote players
       for (const rp of remotePlayersRef.current.values()) {
@@ -960,6 +1124,18 @@ export default function LookoutGame() {
       }
       ctx.restore();
       drawFog(ctx, camX, camY, time);
+
+      // bear attack vignette
+      const eat = bearEatRef.current;
+      if (eat > 0) {
+        const alpha = Math.min(0.55, (eat / 2) * 0.55);
+        const g = ctx.createRadialGradient(VW / 2, VH / 2, VW * 0.15, VW / 2, VH / 2, VW * 0.75);
+        g.addColorStop(0, `rgba(120,0,0,${(alpha * 0.15).toFixed(3)})`);
+        g.addColorStop(0.6, `rgba(160,0,0,${(alpha * 0.45).toFixed(3)})`);
+        g.addColorStop(1, `rgba(120,0,0,${alpha.toFixed(3)})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, VW, VH);
+      }
 
       if (phaseRef.current === 'dead') {
         ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -1051,6 +1227,67 @@ export default function LookoutGame() {
         }
       }
 
+      // bear: spawn randomly within a minute after 30s of activity
+      if (phaseRef.current !== 'dead') {
+        const activeFor = activityStartRef.current === null ? 0 : time - activityStartRef.current;
+        if (!bearRef.current.active && nextBearSpawnRef.current === 0 && activeFor >= 15000) {
+          nextBearSpawnRef.current = time + Math.random() * 30000; // within 30s after 15s of activity
+        }
+        if (
+          !bearRef.current.active &&
+          nextBearSpawnRef.current > 0 &&
+          time >= nextBearSpawnRef.current
+        ) {
+          spawnBear();
+          nextBearSpawnRef.current = -1; // only once per round
+        }
+      }
+      const bear = bearRef.current;
+      if (bear.active && phaseRef.current !== 'dead') {
+        const player = visualRef.current;
+        // chase player, but respect collisions (same as player + ladder blocked)
+        const dx = player.x - bear.x;
+        const dy = player.y - bear.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (Math.abs(dx) > 1) bear.dir = dx > 0 ? 1 : -1;
+
+        let moved = false;
+        if (dist > 1) {
+          const step = Math.min(bear.speed * dt, dist);
+          const mx = (dx / dist) * step;
+          const my = (dy / dist) * step;
+
+          // try axes separately so bear can slide along walls
+          const tryX = bear.x + mx;
+          if (!isBearBlocked(tryX, bear.y)) {
+            bear.x = tryX;
+            moved = true;
+          }
+          const tryY = bear.y + my;
+          if (!isBearBlocked(bear.x, tryY)) {
+            bear.y = tryY;
+            moved = true;
+          }
+        }
+        bear.moving = moved;
+
+        // contact / eating (overlaps player)
+        const touching = Math.abs(player.x - bear.x) < 12 && Math.abs(player.y - bear.y) < 12;
+        if (touching && phaseRef.current === 'play') {
+          bearEatRef.current = Math.min(2, bearEatRef.current + dt / 1000);
+          if (bearEatRef.current >= 2) {
+            phaseRef.current = 'dead';
+            targetRef.current = null;
+          }
+        } else {
+          bearEatRef.current = Math.max(0, bearEatRef.current - dt / 900);
+        }
+      } else if (phaseRef.current === 'dead') {
+        // let vignette fade
+        bearEatRef.current = Math.max(0, bearEatRef.current - dt / 800);
+        bearRef.current.moving = false;
+      }
+
       // send multiplayer state (throttled)
       const ws = wsRef.current;
       if (ws && ws.readyState === WebSocket.OPEN && time - lastSendRef.current > 80) {
@@ -1080,6 +1317,7 @@ export default function LookoutGame() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       startAudio();
+      if (activityStartRef.current === null) activityStartRef.current = performance.now();
       if (phaseRef.current === 'dead') {
         e.preventDefault();
         resetGame();
@@ -1106,6 +1344,7 @@ export default function LookoutGame() {
 
   const pressDir = (dir: number) => {
     startAudio();
+    if (activityStartRef.current === null) activityStartRef.current = performance.now();
     if (phaseRef.current === 'dead') {
       resetGame();
       return;
