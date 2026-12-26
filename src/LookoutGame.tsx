@@ -43,7 +43,7 @@ const MAP: number[][] = [
   [2, 2, 2, 5, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9], // 26
   [2, 2, 2, 5, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9, 9], // 27
   [2, 2, 2, 5, 2, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9], // 28
-  [0, 2, 2, 5, 2, 2, 2, 2, 0, 0, 9, 9, 9, 9, 9], // 29
+  [0, 2, 2, 5, 2, 2, 2, 2, 9, 9, 9, 9, 9, 9, 9], // 29
   [0, 0, 2, 5, 2, 2, 2, 0, 0, 0, 0, 0, 9, 9, 9], // 30
   [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 8, 0, 0, 0, 0], // 31
   [7, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 7], // 32
@@ -62,9 +62,7 @@ const LOOKOUT_WS_URL =
   import.meta.env.VITE_LOOKOUT_WS_URL ||
   (window.location.hostname === 'localhost'
     ? 'ws://localhost:8183/ws'
-    : window.location.hostname.endsWith('trycloudflare.com')
-      ? 'wss://mambo-die-remedy-dividend.trycloudflare.com/ws'
-      : 'wss://api.thelookout.dev/lookout-ws');
+    : 'wss://api.thelookout.dev/lookout-ws');
 
 const PLAYER_COLORS = ['#2f6f8f', '#d08a4a', '#7a5fa8', '#3f8f6a', '#c85a6a'];
 const DEFAULT_PLAYER_COLOR = PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)];
@@ -89,67 +87,58 @@ function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number
   const py = y * TILE;
   if (t === 9) return;
   if (t === 0) {
-    // grass
-    ctx.fillStyle = '#4e9a58';
+    // grass (dusk)
+    ctx.fillStyle = '#436f56';
     ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = '#3f8650';
+    ctx.fillStyle = '#38604b';
     ctx.fillRect(px + 1, py + 2, 1, 2);
     ctx.fillRect(px + 2, py + 1, 1, 1);
     ctx.fillRect(px + 9, py + 8, 1, 2);
     ctx.fillRect(px + 10, py + 7, 1, 1);
     ctx.fillRect(px + 5, py + 12, 1, 2);
     ctx.fillRect(px + 6, py + 11, 1, 1);
-    ctx.fillStyle = '#62ad66';
+    ctx.fillStyle = '#53805f';
     ctx.fillRect(px + 12, py + 3, 1, 1);
     ctx.fillRect(px + 3, py + 9, 1, 1);
   } else if (t === 1) {
-    // path
-    ctx.fillStyle = '#cbb68a';
+    // path (dusk)
+    ctx.fillStyle = '#9e8e74';
     ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = '#b89f72';
+    ctx.fillStyle = '#8a7961';
     ctx.fillRect(px + 2, py + 3, 2, 1);
     ctx.fillRect(px + 10, py + 6, 2, 1);
     ctx.fillRect(px + 5, py + 12, 2, 1);
     ctx.fillRect(px + 12, py + 13, 1, 1);
-    ctx.fillStyle = '#ddd0a8';
+    ctx.fillStyle = '#b5a58b';
     ctx.fillRect(px + 1, py + 10, 1, 1);
     ctx.fillRect(px + 8, py + 2, 1, 1);
   } else if (t === 2) {
-    // stone base
-    ctx.fillStyle = '#7a7f8a';
-    ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = '#969ba6';
-    ctx.fillRect(px + 1, py + 1, 6, 5);
-    ctx.fillRect(px + 9, py + 9, 6, 6);
-    ctx.fillStyle = '#5e636e';
-    ctx.fillRect(px + 8, py + 1, 1, 7);
-    ctx.fillRect(px + 0, py + 8, 16, 1);
-    ctx.fillRect(px + 7, py + 9, 1, 7);
+    // keep structure mostly open; legs/floor are drawn as an overlay
+    if (y >= 30) {
+      // small stone footing at base
+      ctx.fillStyle = '#6f6a62';
+      ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = '#8a847a';
+      ctx.fillRect(px + 1, py + 1, 6, 5);
+      ctx.fillRect(px + 9, py + 9, 6, 6);
+      ctx.fillStyle = '#56524c';
+      ctx.fillRect(px + 8, py + 1, 1, 7);
+      ctx.fillRect(px + 0, py + 8, 16, 1);
+      ctx.fillStyle = '#7b756c';
+      ctx.fillRect(px + 2, py + 10, 4, 3);
+    }
   } else if (t === 3) {
-    // tower floor
-    ctx.fillStyle = '#a89478';
-    ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = '#948068';
-    ctx.fillRect(px, py + 7, TILE, 1);
-    ctx.fillRect(px + 7, py, 1, TILE);
-    ctx.fillStyle = '#b8a488';
-    ctx.fillRect(px + 1, py + 1, 5, 5);
-    ctx.fillRect(px + 9, py + 9, 6, 6);
-  } else if (t === 4) {
-    // tower wall / railing
-    ctx.fillStyle = '#8a7a6a';
-    ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = '#a89888';
-    ctx.fillRect(px + 1, py + 1, 14, 4);
-    ctx.fillStyle = '#6e6054';
-    ctx.fillRect(px + 3, py, 2, TILE);
-    ctx.fillRect(px + 11, py, 2, TILE);
-    ctx.fillStyle = '#5a4e44';
+    // thin top floor (surface near feet level)
+    ctx.fillStyle = '#5a3f28';
     ctx.fillRect(px, py + 13, TILE, 3);
+    ctx.fillStyle = '#b0895e';
+    ctx.fillRect(px, py + 13, TILE, 1);
+    ctx.fillStyle = '#7a5838';
+    ctx.fillRect(px, py + 14, TILE, 2);
+  } else if (t === 4) {
+    // no-op (kept for map compatibility)
   } else if (t === 5) {
-    // ladder
-    ctx.fillStyle = '#6a9ec8';
-    ctx.fillRect(px, py, TILE, TILE);
+    // ladder against sky/backdrop
     // rails
     ctx.fillStyle = '#7a5830';
     ctx.fillRect(px + 3, py, 2, TILE);
@@ -178,44 +167,44 @@ function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number
     ctx.fillStyle = '#2f6898';
     ctx.fillRect(px + 0, py + 15, 16, 1);
   } else if (t === 7) {
-    // evergreen tree
-    ctx.fillStyle = '#4e9a58';
+    // evergreen tree (dusk)
+    ctx.fillStyle = '#3f6a52';
     ctx.fillRect(px, py, TILE, TILE);
     // trunk
-    ctx.fillStyle = '#6a4a30';
+    ctx.fillStyle = '#5a3f2a';
     ctx.fillRect(px + 7, py + 11, 2, 4);
-    ctx.fillStyle = '#7e5a3a';
+    ctx.fillStyle = '#6e5238';
     ctx.fillRect(px + 7, py + 11, 1, 4);
     // layered pine
-    ctx.fillStyle = '#1f5f3a';
+    ctx.fillStyle = '#1c4a34';
     ctx.fillRect(px + 6, py + 2, 4, 2);
     ctx.fillRect(px + 4, py + 4, 8, 2);
     ctx.fillRect(px + 3, py + 6, 10, 2);
     ctx.fillRect(px + 2, py + 8, 12, 3);
     // highlights
-    ctx.fillStyle = '#2f7a4a';
+    ctx.fillStyle = '#2a6242';
     ctx.fillRect(px + 6, py + 2, 2, 1);
     ctx.fillRect(px + 4, py + 4, 3, 1);
     ctx.fillRect(px + 3, py + 6, 4, 1);
     ctx.fillRect(px + 2, py + 8, 5, 1);
     // shadow edge
-    ctx.fillStyle = '#184a2e';
+    ctx.fillStyle = '#143a28';
     ctx.fillRect(px + 10, py + 5, 2, 1);
     ctx.fillRect(px + 11, py + 7, 2, 1);
     ctx.fillRect(px + 12, py + 9, 2, 2);
   } else if (t === 8) {
-    // tall grass / flowers
-    ctx.fillStyle = '#4e9a58';
+    // tall grass / flowers (dusk)
+    ctx.fillStyle = '#3f6a52';
     ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = '#2f7a42';
+    ctx.fillStyle = '#2a5a3c';
     ctx.fillRect(px + 2, py + 8, 1, 5);
     ctx.fillRect(px + 4, py + 7, 1, 6);
     ctx.fillRect(px + 6, py + 9, 1, 4);
     ctx.fillRect(px + 10, py + 7, 1, 6);
     ctx.fillRect(px + 12, py + 8, 1, 5);
-    ctx.fillStyle = '#c85878';
+    ctx.fillStyle = '#a84a68';
     ctx.fillRect(px + 3, py + 5, 2, 2);
-    ctx.fillStyle = '#d8a848';
+    ctx.fillStyle = '#b89248';
     ctx.fillRect(px + 10, py + 4, 2, 2);
   } else if (t === 10) {
     // cloud
@@ -379,6 +368,89 @@ function drawNPC(ctx: CanvasRenderingContext2D, x: number, y: number) {
   // stubble
   ctx.fillStyle = '#b09070';
   ctx.fillRect(px + 5, py + 7, 5, 1);
+}
+
+function drawTowerStructure(ctx: CanvasRenderingContext2D) {
+  const topY = 4 * TILE + 14;
+  const botY = 30 * TILE;
+  // front legs (wider at bottom)
+  const leftTop = 2 * TILE + 4;
+  const leftBot = 0 * TILE + 8;
+  const rightTop = 4 * TILE + 8;
+  const rightBot = 6 * TILE + 6;
+  // back legs (offset for depth)
+  const bLeftTop = 2 * TILE + 10;
+  const bLeftBot = 1 * TILE + 8;
+  const bRightTop = 4 * TILE + 2;
+  const bRightBot = 5 * TILE + 6;
+
+  for (let y = topY; y <= botY; y++) {
+    const t = (y - topY) / (botY - topY);
+    const lx = Math.round(leftTop + (leftBot - leftTop) * t);
+    const rx = Math.round(rightTop + (rightBot - rightTop) * t);
+    const blx = Math.round(bLeftTop + (bLeftBot - bLeftTop) * t);
+    const brx = Math.round(bRightTop + (bRightBot - bRightTop) * t);
+
+    // back legs (darker, behind)
+    ctx.fillStyle = '#4a3524';
+    ctx.fillRect(blx, y, 3, 1);
+    ctx.fillStyle = '#6a5038';
+    ctx.fillRect(blx + 1, y, 1, 1);
+
+    ctx.fillStyle = '#4a3524';
+    ctx.fillRect(brx, y, 3, 1);
+    ctx.fillStyle = '#6a5038';
+    ctx.fillRect(brx + 1, y, 1, 1);
+
+    // cross braces (back)
+    if (y % 64 === 16) {
+      ctx.fillStyle = 'rgba(74,53,36,0.65)';
+      ctx.fillRect(blx + 3, y, Math.max(0, brx - (blx + 3)), 1);
+    }
+
+    // front legs (thicker)
+    ctx.fillStyle = '#6a4a30';
+    ctx.fillRect(lx, y, 4, 1);
+    ctx.fillStyle = '#9a744e';
+    ctx.fillRect(lx + 1, y, 1, 1);
+    ctx.fillStyle = '#583d28';
+    ctx.fillRect(lx + 3, y, 1, 1);
+
+    ctx.fillStyle = '#6a4a30';
+    ctx.fillRect(rx, y, 4, 1);
+    ctx.fillStyle = '#9a744e';
+    ctx.fillRect(rx + 1, y, 1, 1);
+    ctx.fillStyle = '#583d28';
+    ctx.fillRect(rx + 3, y, 1, 1);
+
+    // horizontal braces
+    if (y % 56 === 0) {
+      ctx.fillStyle = '#7a5838';
+      ctx.fillRect(lx + 4, y, rx - (lx + 4), 2);
+      ctx.fillStyle = '#a07a52';
+      ctx.fillRect(lx + 4, y, rx - (lx + 4), 1);
+    }
+
+    // diagonal cross brace
+    if (y % 56 > 8 && y % 56 < 44) {
+      const braceT = (y % 56 - 8) / 36;
+      const bx1 = Math.round((lx + 4) + (rx - (lx + 4)) * braceT);
+      const bx2 = Math.round((rx) - (rx - (lx + 4)) * braceT);
+      if ((y % 4) === 0) {
+        ctx.fillStyle = 'rgba(120,86,56,0.45)';
+        ctx.fillRect(bx1, y, 1, 1);
+        ctx.fillRect(bx2, y, 1, 1);
+      }
+    }
+  }
+
+  // small supports under top floor
+  for (const sx of [leftTop + 1, rightTop + 1, bLeftTop + 1, bRightTop + 1]) {
+    ctx.fillStyle = '#5a3f28';
+    ctx.fillRect(sx, 4 * TILE + 16, 2, 5);
+    ctx.fillStyle = '#8a6542';
+    ctx.fillRect(sx, 4 * TILE + 16, 1, 5);
+  }
 }
 
 const LANTERN_ROWS = [8, 13, 17, 21, 25, 29];
@@ -638,6 +710,37 @@ function drawBear(
     ctx.fillStyle = '#c8b8a0';
     ctx.fillRect(pawX, pawY + 1, 1, 1);
     ctx.fillRect(pawX + 2, pawY + 1, 1, 1);
+  }
+}
+
+function drawBloodSplash(ctx: CanvasRenderingContext2D, x: number, y: number, time: number) {
+  const t = time / 260; // slower
+  const drops = [
+    {dx: -5 + Math.sin(t * 0.8) * 2, dy: -4 + ((t * 3.2) % 12), s: 3},
+    {dx: 7 + Math.cos(t * 0.9) * 2, dy: -6 + ((t * 2.8 + 2) % 12), s: 3},
+    {dx: 1 + Math.sin(t * 1.1) * 2, dy: -2 + ((t * 2.4 + 4) % 10), s: 2},
+  ];
+  for (const d of drops) {
+    const a = 0.85;
+    ctx.fillStyle = `rgba(120, 18, 16, ${a.toFixed(2)})`;
+    ctx.fillRect(Math.round(x + d.dx), Math.round(y + d.dy), d.s, d.s);
+    // highlight edge
+    ctx.fillStyle = 'rgba(160, 28, 24, 0.8)';
+    ctx.fillRect(Math.round(x + d.dx), Math.round(y + d.dy), 1, 1);
+  }
+}
+
+function drawBloodStains(
+  ctx: CanvasRenderingContext2D,
+  stains: {x: number; y: number; r: number; a: number}[]
+) {
+  for (const s of stains) {
+    ctx.fillStyle = `rgba(90, 12, 10, ${s.a.toFixed(2)})`;
+    ctx.fillRect(Math.round(s.x), Math.round(s.y), Math.max(2, Math.round(s.r)), 2);
+    if (s.r > 2) {
+      ctx.fillStyle = `rgba(130, 20, 16, ${(s.a * 0.85).toFixed(2)})`;
+      ctx.fillRect(Math.round(s.x + 1), Math.round(s.y), Math.max(1, Math.round(s.r - 1)), 1);
+    }
   }
 }
 
@@ -966,6 +1069,7 @@ export default function LookoutGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
+  const volumeRef = useRef(0.0625);
   const posRef = useRef<Pos>({...SPAWN});
   const visualRef = useRef<{x: number; y: number}>({x: SPAWN.x * TILE, y: SPAWN.y * TILE});
   const targetRef = useRef<{x: number; y: number} | null>(null);
@@ -978,7 +1082,11 @@ export default function LookoutGame() {
   const heldDirRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
+  const audioBufferRef = useRef<AudioBuffer | null>(null);
+  const audioSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const audioLoadingRef = useRef<Promise<void> | null>(null);
   const goatsRef = useRef<Goat[]>([
     {x: 2 * TILE, y: 34 * TILE, dir: 1, minX: 1 * TILE, maxX: 6 * TILE, speed: 0.008, bob: 0},
     {x: 10 * TILE, y: 32 * TILE, dir: -1, minX: 8 * TILE, maxX: 12 * TILE, speed: 0.006, bob: 1},
@@ -986,6 +1094,7 @@ export default function LookoutGame() {
   type Bear = {x: number; y: number; dir: 1 | -1; active: boolean; moving: boolean};
   const bearRef = useRef<Bear>({x: -32, y: 35 * TILE, dir: 1, active: false, moving: false});
   const bearEatRef = useRef(0); // seconds of contact, 0..2
+  const bloodStainsRef = useRef<{x: number; y: number; r: number; a: number}[]>([]);
   type Hawk = {x: number; y: number; dir: 1 | -1; speed: number; active: boolean; flap: number};
   const hawkRef = useRef<Hawk>({x: -40, y: 0, dir: 1, speed: 0.09, active: false, flap: 0});
   const hawkTriggeredRef = useRef(false);
@@ -1014,27 +1123,87 @@ export default function LookoutGame() {
     hawkTriggeredRef.current = false;
     starRef.current.active = false;
     starTriggeredRef.current = false;
+    bloodStainsRef.current = [];
   };
 
-  const ensureAudio = () => {
-    if (!audioRef.current) {
-      const audio = new Audio('/lookout-audio.m4a');
-      audio.loop = true;
-      audio.volume = 0.35;
-      audio.preload = 'auto';
-      audioRef.current = audio;
+  const ensureAudioContext = () => {
+    if (audioCtxRef.current || typeof window === 'undefined') return audioCtxRef.current;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      const ctx = new Ctx();
+      const gain = ctx.createGain();
+      gain.gain.value = mutedRef.current ? 0 : volumeRef.current;
+      gain.connect(ctx.destination);
+      audioCtxRef.current = ctx;
+      gainRef.current = gain;
+    } catch {
+      return null;
     }
-    return audioRef.current;
+    return audioCtxRef.current;
+  };
+
+  const ensureAudioLoaded = async () => {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    if (audioBufferRef.current) return;
+    if (!audioLoadingRef.current) {
+      audioLoadingRef.current = fetch('/lookout-audio.m4a')
+        .then((r) => r.arrayBuffer())
+        .then((buf) => new Promise<AudioBuffer>((resolve, reject) => {
+          // Safari/iOS uses callback-style decodeAudioData in some cases
+          const p = ctx.decodeAudioData(buf.slice(0), resolve, reject);
+          if (p && typeof (p as Promise<AudioBuffer>).then === 'function') {
+            (p as Promise<AudioBuffer>).then(resolve).catch(reject);
+          }
+        }))
+        .then((decoded) => {
+          audioBufferRef.current = decoded;
+        })
+        .catch(() => {
+          // ignore; can retry on next gesture
+        })
+        .finally(() => {
+          audioLoadingRef.current = null;
+        });
+    }
+    await audioLoadingRef.current;
   };
 
   const startAudio = () => {
-    if (mutedRef.current) return;
-    const audio = ensureAudio();
-    if (audio.paused) {
-      void audio.play().catch(() => {
-        // autoplay may be blocked until a user gesture
-      });
+    const ctx = ensureAudioContext();
+    if (!ctx || !gainRef.current) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
     }
+    if (gainRef.current) gainRef.current.gain.value = mutedRef.current ? 0 : volumeRef.current;
+    if (mutedRef.current) return;
+
+    const playBuffer = () => {
+      if (!audioBufferRef.current || !audioCtxRef.current || !gainRef.current) return;
+      if (audioSourceRef.current) return; // already playing/started
+      try {
+        const source = audioCtxRef.current.createBufferSource();
+        source.buffer = audioBufferRef.current;
+        source.loop = true;
+        source.connect(gainRef.current);
+        source.start(0);
+        audioSourceRef.current = source;
+      } catch {
+        // ignore
+      }
+    };
+
+    if (audioBufferRef.current) {
+      playBuffer();
+      return;
+    }
+    void ensureAudioLoaded().then(() => {
+      // don't start if user muted while loading
+      if (!mutedRef.current) playBuffer();
+    });
   };
 
   const getHeldDirection = () => {
@@ -1098,22 +1267,56 @@ export default function LookoutGame() {
   };
 
   useEffect(() => {
-    const audio = ensureAudio();
-    // try to play immediately; browsers may block until a gesture
-    void audio.play().catch(() => {});
+    // Try to start immediately; browsers may block until a gesture.
+    startAudio();
+
+    const handleVisibility = () => {
+      const ctx = audioCtxRef.current;
+      if (!ctx) return;
+      if (document.hidden) {
+        void ctx.suspend().catch(() => {});
+      } else if (!mutedRef.current) {
+        void ctx.resume().catch(() => {});
+        startAudio();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
-      audio.pause();
-      audioRef.current = null;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      const src = audioSourceRef.current;
+      if (src) {
+        try {
+          src.stop();
+        } catch {
+          // already stopped
+        }
+        try {
+          src.disconnect();
+        } catch {
+          // already disconnected
+        }
+        audioSourceRef.current = null;
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx) {
+        void ctx.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+      gainRef.current = null;
+      audioBufferRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     mutedRef.current = muted;
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.muted = muted;
-    if (!muted && audio.paused) {
-      void audio.play().catch(() => {});
+    if (gainRef.current) gainRef.current.gain.value = muted ? 0 : volumeRef.current;
+    const ctx = audioCtxRef.current;
+    if (!muted) {
+      if (ctx && ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      startAudio();
     }
   }, [muted]);
 
@@ -1210,6 +1413,7 @@ export default function LookoutGame() {
       ctx.save();
       ctx.translate(-Math.round(camX), -Math.round(camY));
       drawShootingStar(ctx, starRef.current);
+      drawTowerStructure(ctx);
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           drawTile(ctx, MAP[y][x], x, y);
@@ -1218,7 +1422,15 @@ export default function LookoutGame() {
       // evening tint over the world
       ctx.fillStyle = 'rgba(20, 18, 40, 0.30)';
       ctx.fillRect(0, 0, MAP_W, MAP_H);
+      // dusk settles heavier near ground
+      const groundTint = ctx.createLinearGradient(0, 24 * TILE, 0, MAP_H);
+      groundTint.addColorStop(0, 'rgba(30, 20, 50, 0)');
+      groundTint.addColorStop(0.5, 'rgba(25, 18, 45, 0.13)');
+      groundTint.addColorStop(1, 'rgba(15, 12, 35, 0.26)');
+      ctx.fillStyle = groundTint;
+      ctx.fillRect(0, 24 * TILE, MAP_W, MAP_H - 24 * TILE);
       drawLanterns(ctx);
+      drawBloodStains(ctx, bloodStainsRef.current);
       for (const goat of goatsRef.current) drawGoat(ctx, goat);
       drawBear(ctx, bearRef.current, bearEatRef.current > 0.05, time);
       drawHawk(ctx, hawkRef.current);
@@ -1238,6 +1450,18 @@ export default function LookoutGame() {
         myColorRef.current,
         phaseRef.current === 'dead'
       );
+      // blood splash when bear is eating someone
+      if (bearRef.current.active) {
+        if (bearEatRef.current > 0.05 && phaseRef.current !== 'dead') {
+          drawBloodSplash(ctx, v.x + 8, v.y + 8, time);
+        }
+        for (const rp of remotePlayersRef.current.values()) {
+          if (rp.id === myIdRef.current || rp.phase === 'dead') continue;
+          if (Math.abs(rp.x - bearRef.current.x) < 12 && Math.abs(rp.y - bearRef.current.y) < 12) {
+            drawBloodSplash(ctx, rp.x + 8, rp.y + 8, time);
+          }
+        }
+      }
       if (wonRef.current && phaseRef.current !== 'dead') {
         const saidAt = wonTimeRef.current ?? time;
         const msg = time - saidAt > 1800 ? 'you can jump off if you want' : 'You made it!';
@@ -1355,6 +1579,17 @@ export default function LookoutGame() {
         const touching = Math.abs(player.x - bear.x) < 12 && Math.abs(player.y - bear.y) < 12;
         if (touching && phaseRef.current === 'play') {
           bearEatRef.current = Math.min(2, bearEatRef.current + dt / 1000);
+          // stain ground while being eaten
+          if (Math.random() < 0.22) {
+            const ox = (Math.floor(Math.random() * 3) - 1) * TILE;
+            bloodStainsRef.current.push({
+              x: player.x + ox + 2 + Math.random() * 10,
+              y: player.y + 13 + Math.random() * 3,
+              r: 2 + Math.random() * 3,
+              a: 0.65 + Math.random() * 0.25,
+            });
+            if (bloodStainsRef.current.length > 120) bloodStainsRef.current.shift();
+          }
           if (bearEatRef.current >= 2) {
             phaseRef.current = 'dead';
             targetRef.current = null;
@@ -1365,6 +1600,24 @@ export default function LookoutGame() {
       } else {
         // let vignette fade
         bearEatRef.current = Math.max(0, bearEatRef.current - dt / 800);
+      }
+      // stains when bear overlaps remote players too
+      if (bear.active) {
+        for (const rp of remotePlayersRef.current.values()) {
+          if (rp.id === myIdRef.current || rp.phase === 'dead') continue;
+          if (Math.abs(rp.x - bear.x) < 12 && Math.abs(rp.y - bear.y) < 12) {
+            if (Math.random() < 0.12) {
+              const ox = (Math.floor(Math.random() * 3) - 1) * TILE;
+              bloodStainsRef.current.push({
+                x: rp.x + ox + 2 + Math.random() * 10,
+                y: rp.y + 13 + Math.random() * 3,
+                r: 2 + Math.random() * 3,
+                a: 0.6 + Math.random() * 0.25,
+              });
+              if (bloodStainsRef.current.length > 120) bloodStainsRef.current.shift();
+            }
+          }
+        }
       }
 
       // hawk/eagle flyby halfway up ladder
