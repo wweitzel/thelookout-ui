@@ -66,6 +66,8 @@ const LOOKOUT_WS_URL =
       ? 'wss://mambo-die-remedy-dividend.trycloudflare.com/ws'
       : 'wss://api.thelookout.dev/lookout-ws');
 
+const PLAYER_COLORS = ['#2f6f8f', '#d08a4a', '#7a5fa8', '#3f8f6a', '#c85a6a'];
+
 type RemotePlayer = {
   id: string;
   color: string;
@@ -882,7 +884,9 @@ export default function LookoutGame() {
   const bearRef = useRef<Bear>({x: -32, y: 35 * TILE, dir: 1, active: false, moving: false});
   const bearEatRef = useRef(0); // seconds of contact, 0..2
   const myIdRef = useRef<string | null>(null);
-  const myColorRef = useRef<string>('#2f6f8f');
+  const myColorRef = useRef<string>(
+    PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]
+  );
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const lastSendRef = useRef(0);
@@ -1015,7 +1019,6 @@ export default function LookoutGame() {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'welcome') {
             myIdRef.current = msg.id;
-            if (msg.color) myColorRef.current = msg.color;
             const rem = new Map<string, RemotePlayer>();
             for (const p of msg.players || []) {
               if (p && p.id) rem.set(p.id, p);
@@ -1039,6 +1042,7 @@ export default function LookoutGame() {
                 dir: dirRef.current,
                 step: stepRef.current,
                 phase: phaseRef.current,
+                color: myColorRef.current,
               })
             );
           } else if (msg.type === 'join' && msg.player?.id) {
@@ -1262,6 +1266,7 @@ export default function LookoutGame() {
             dir: dirRef.current,
             step: stepRef.current,
             phase: phaseRef.current,
+            color: myColorRef.current,
           })
         );
       }
