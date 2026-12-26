@@ -1100,8 +1100,8 @@ function drawMountains(ctx: CanvasRenderingContext2D, camY: number) {
 
 export default function LookoutGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [muted, setMuted] = useState(false);
-  const mutedRef = useRef(false);
+  const [muted, setMuted] = useState(true);
+  const mutedRef = useRef(true);
   const volumeRef = useRef(0.0625);
   const posRef = useRef<Pos>({...SPAWN});
   const visualRef = useRef<{x: number; y: number}>({x: SPAWN.x * TILE, y: SPAWN.y * TILE});
@@ -1215,6 +1215,7 @@ export default function LookoutGame() {
   };
 
   const startAudio = () => {
+    if (mutedRef.current) return;
     const ctx = ensureAudioContext();
     if (!ctx || !gainRef.current) return;
     if (ctx.state === 'suspended') {
@@ -1309,9 +1310,7 @@ export default function LookoutGame() {
   };
 
   useEffect(() => {
-    // Try to start immediately; browsers may block until a gesture.
-    startAudio();
-
+    // Don't start audio automatically: respect music the user is already playing.
     const handleVisibility = () => {
       const ctx = audioCtxRef.current;
       if (!ctx) return;
@@ -1354,10 +1353,15 @@ export default function LookoutGame() {
     mutedRef.current = muted;
     if (gainRef.current) gainRef.current.gain.value = muted ? 0 : volumeRef.current;
     const ctx = audioCtxRef.current;
-    if (!muted) {
+    if (muted) {
+      if (ctx && ctx.state === 'running') {
+        void ctx.suspend().catch(() => {});
+      }
+    } else {
       if (ctx && ctx.state === 'suspended') {
         void ctx.resume().catch(() => {});
       }
+      // Only reached after the user explicitly toggles the sound button on.
       startAudio();
     }
   }, [muted]);
@@ -1739,7 +1743,14 @@ export default function LookoutGame() {
         if (breath.length > 40) breath.splice(0, breath.length - 40);
       };
 
-      if (wonRef.current && phaseRef.current === 'play') {
+      // only cold up at the summit; stop immediately once heading back down
+      const atSummit =
+        wonRef.current && phaseRef.current === 'play' && visualRef.current.y <= 6 * TILE;
+      if (!atSummit) {
+        if (breath.length > 0) breath.length = 0;
+        breathTimerRef.current = 0;
+        npcBreathTimerRef.current = 400;
+      } else {
         breathTimerRef.current -= dt;
         if (breathTimerRef.current <= 0) {
           breathTimerRef.current = 1000 + Math.random() * 300;
@@ -1761,15 +1772,15 @@ export default function LookoutGame() {
           }
           emitBreath(v.x, v.y, ox, oy, vx, vy);
         }
-      }
 
-      npcBreathTimerRef.current -= dt;
-      if (npcBreathTimerRef.current <= 0) {
-        npcBreathTimerRef.current = 1250 + Math.random() * 450;
-        const npcX = NPC.x * TILE;
-        const npcY = NPC.y * TILE;
-        const toward = visualRef.current.x < npcX ? -1 : 1;
-        emitBreath(npcX, npcY, 7, 8, toward * 0.004, -0.008);
+        npcBreathTimerRef.current -= dt;
+        if (npcBreathTimerRef.current <= 0) {
+          npcBreathTimerRef.current = 1250 + Math.random() * 450;
+          const npcX = NPC.x * TILE;
+          const npcY = NPC.y * TILE;
+          const toward = visualRef.current.x < npcX ? -1 : 1;
+          emitBreath(npcX, npcY, 7, 8, toward * 0.004, -0.008);
+        }
       }
 
       for (let i = breath.length - 1; i >= 0; i--) {
@@ -1811,7 +1822,6 @@ export default function LookoutGame() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      startAudio();
       if (phaseRef.current === 'dead') {
         e.preventDefault();
         resetGame();
@@ -1837,7 +1847,6 @@ export default function LookoutGame() {
   const dpadRef = useRef<HTMLDivElement | null>(null);
 
   const pressDir = (dir: number) => {
-    startAudio();
     if (phaseRef.current === 'dead') {
       resetGame();
       return;
@@ -1899,7 +1908,6 @@ export default function LookoutGame() {
     <main
       className="lookout-game"
       onPointerDown={() => {
-        startAudio();
         if (phaseRef.current === 'dead') resetGame();
       }}
       onContextMenu={(e) => e.preventDefault()}
