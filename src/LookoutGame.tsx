@@ -250,28 +250,41 @@ function drawPlayer(
 
   if (dead) {
     ctx.save();
-    ctx.globalAlpha = 0.55;
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.fillRect(px + 2, py + 14, 12, 2);
+    ctx.globalAlpha = 0.85;
+    // blood pool
+    ctx.fillStyle = '#8a1f1a';
+    ctx.fillRect(px + 1, py + 13, 14, 3);
+    ctx.fillRect(px + 3, py + 12, 8, 1);
+    ctx.fillStyle = '#b22a24';
+    ctx.fillRect(px + 4, py + 13, 5, 1);
+    ctx.fillRect(px + 10, py + 14, 3, 1);
+
     // fallen body
     ctx.fillStyle = jacket;
     ctx.fillRect(px + 2, py + 10, 10, 4);
     ctx.fillStyle = shadeColor(jacket, -28);
     ctx.fillRect(px + 7, py + 10, 2, 4);
     // head
-    ctx.fillStyle = '#e8c090';
+    ctx.fillStyle = '#e0b888';
     ctx.fillRect(px + 10, py + 9, 4, 4);
     // hair
     ctx.fillStyle = '#1e2a38';
     ctx.fillRect(px + 10, py + 8, 5, 2);
-    // x eyes
-    ctx.fillStyle = '#402020';
-    ctx.fillRect(px + 12, py + 10, 1, 1);
+    // X eyes
+    ctx.fillStyle = '#3a1010';
+    ctx.fillRect(px + 11, py + 10, 1, 1);
+    ctx.fillRect(px + 13, py + 10, 1, 1);
+    ctx.fillRect(px + 12, py + 11, 1, 1);
+    ctx.fillRect(px + 11, py + 12, 1, 1);
+    ctx.fillRect(px + 13, py + 12, 1, 1);
     // legs
     ctx.fillStyle = '#2e3a4a';
-    ctx.fillRect(px + 1, py + 12, 4, 2);
-    ctx.fillRect(px + 2, py + 14, 3, 1);
+    ctx.fillRect(px + 0, py + 12, 4, 2);
+    ctx.fillRect(px + 1, py + 14, 3, 1);
+    // blood splatter
+    ctx.fillStyle = '#c03028';
+    ctx.fillRect(px + 8, py + 11, 1, 1);
+    ctx.fillRect(px + 14, py + 13, 1, 1);
     ctx.restore();
     return;
   }
