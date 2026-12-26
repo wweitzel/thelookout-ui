@@ -270,6 +270,9 @@ function drawPlayer(
     // hair
     ctx.fillStyle = '#1e2a38';
     ctx.fillRect(px + 10, py + 7, 6, 2);
+    // closed eye
+    ctx.fillStyle = '#3a2a20';
+    ctx.fillRect(px + 12, py + 10, 2, 1);
     // legs
     ctx.fillStyle = '#2e3a4a';
     ctx.fillRect(px + 0, py + 12, 4, 2);
