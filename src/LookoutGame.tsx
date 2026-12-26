@@ -241,11 +241,41 @@ function drawPlayer(
   y: number,
   dir: number,
   step: number,
-  jacket = '#2f6f8f'
+  jacket = '#2f6f8f',
+  dead = false
 ) {
   const px = Math.round(x);
   const py = Math.round(y);
   const bob = step % 2 === 0 ? 0 : 1;
+
+  if (dead) {
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(px + 2, py + 14, 12, 2);
+    // fallen body
+    ctx.fillStyle = jacket;
+    ctx.fillRect(px + 2, py + 10, 10, 4);
+    ctx.fillStyle = shadeColor(jacket, -28);
+    ctx.fillRect(px + 7, py + 10, 2, 4);
+    // head
+    ctx.fillStyle = '#e8c090';
+    ctx.fillRect(px + 10, py + 9, 4, 4);
+    // hair
+    ctx.fillStyle = '#1e2a38';
+    ctx.fillRect(px + 10, py + 8, 5, 2);
+    // x eyes
+    ctx.fillStyle = '#402020';
+    ctx.fillRect(px + 12, py + 10, 1, 1);
+    // legs
+    ctx.fillStyle = '#2e3a4a';
+    ctx.fillRect(px + 1, py + 12, 4, 2);
+    ctx.fillRect(px + 2, py + 14, 3, 1);
+    ctx.restore();
+    return;
+  }
+
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.fillRect(px + 3, py + 14, 10, 2);
@@ -1068,10 +1098,18 @@ export default function LookoutGame() {
       // remote players
       for (const rp of remotePlayersRef.current.values()) {
         if (rp.id === myIdRef.current) continue;
-        drawPlayer(ctx, rp.x, rp.y, rp.dir, rp.step, rp.color || '#888888');
+        drawPlayer(ctx, rp.x, rp.y, rp.dir, rp.step, rp.color || '#888888', rp.phase === 'dead');
       }
       // local player
-      drawPlayer(ctx, v.x, v.y, dirRef.current, stepRef.current, myColorRef.current);
+      drawPlayer(
+        ctx,
+        v.x,
+        v.y,
+        dirRef.current,
+        stepRef.current,
+        myColorRef.current,
+        phaseRef.current === 'dead'
+      );
       if (wonRef.current && phaseRef.current !== 'dead') {
         const saidAt = wonTimeRef.current ?? time;
         const msg = time - saidAt > 1800 ? 'you can jump off if you want' : 'You made it!';
