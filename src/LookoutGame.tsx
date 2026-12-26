@@ -252,12 +252,14 @@ function drawPlayer(
     ctx.save();
     ctx.globalAlpha = 0.85;
     // blood pool
-    ctx.fillStyle = '#8a1f1a';
-    ctx.fillRect(px + 1, py + 13, 14, 3);
-    ctx.fillRect(px + 3, py + 12, 8, 1);
+    ctx.fillStyle = '#7a1714';
+    ctx.fillRect(px - 1, py + 13, 18, 3);
+    ctx.fillRect(px + 1, py + 12, 11, 2);
+    ctx.fillStyle = '#a3221d';
+    ctx.fillRect(px + 2, py + 13, 8, 2);
+    ctx.fillRect(px + 11, py + 14, 4, 1);
     ctx.fillStyle = '#b22a24';
-    ctx.fillRect(px + 4, py + 13, 5, 1);
-    ctx.fillRect(px + 10, py + 14, 3, 1);
+    ctx.fillRect(px + 5, py + 13, 4, 1);
 
     // fallen body
     ctx.fillStyle = jacket;
