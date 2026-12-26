@@ -81,27 +81,6 @@ function isSolid(x: number, y: number) {
   return SOLID.has(MAP[y][x]);
 }
 
-function isBearBlocked(px: number, py: number) {
-  // bear hitbox in pixels
-  const points = [
-    [px + 2, py + 5],
-    [px + 15, py + 5],
-    [px + 2, py + 15],
-    [px + 15, py + 15],
-    [px + 8, py + 10],
-  ];
-  for (const [x, y] of points) {
-    const tx = Math.floor(x / TILE);
-    const ty = Math.floor(y / TILE);
-    // allow off-map so bear can enter from outside
-    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) continue;
-    const t = MAP[ty][tx];
-    // same solids as player, plus ladder (bear can't go up ladder)
-    if (SOLID.has(t) || t === 5) return true;
-  }
-  return false;
-}
-
 function drawTile(ctx: CanvasRenderingContext2D, t: number, x: number, y: number) {
   const px = x * TILE;
   const py = y * TILE;
@@ -858,18 +837,9 @@ export default function LookoutGame() {
     {x: 2 * TILE, y: 34 * TILE, dir: 1, minX: 1 * TILE, maxX: 6 * TILE, speed: 0.008, bob: 0},
     {x: 10 * TILE, y: 32 * TILE, dir: -1, minX: 8 * TILE, maxX: 12 * TILE, speed: 0.006, bob: 1},
   ]);
-  type Bear = {x: number; y: number; dir: 1 | -1; speed: number; active: boolean; moving: boolean};
-  const bearRef = useRef<Bear>({
-    x: -32,
-    y: 35 * TILE,
-    dir: 1,
-    speed: 0.035,
-    active: false,
-    moving: false,
-  });
+  type Bear = {x: number; y: number; dir: 1 | -1; active: boolean; moving: boolean};
+  const bearRef = useRef<Bear>({x: -32, y: 35 * TILE, dir: 1, active: false, moving: false});
   const bearEatRef = useRef(0); // seconds of contact, 0..2
-  const nextBearSpawnRef = useRef<number>(0);
-  const activityStartRef = useRef<number | null>(null);
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>('#2f6f8f');
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -887,11 +857,7 @@ export default function LookoutGame() {
     phaseRef.current = 'play';
     heldKeysRef.current.clear();
     heldDirRef.current = null;
-    bearRef.current.active = false;
-    bearRef.current.moving = false;
     bearEatRef.current = 0;
-    nextBearSpawnRef.current = 0;
-    activityStartRef.current = null;
   };
 
   const ensureAudio = () => {
@@ -913,34 +879,6 @@ export default function LookoutGame() {
         // autoplay may be blocked until a user gesture
       });
     }
-  };
-
-  const spawnBear = () => {
-    const side = Math.floor(Math.random() * 4); // 0 left,1 right,2 top,3 bottom
-    let x = 0;
-    let y = 0;
-    if (side === 0) {
-      x = -28;
-      y = Math.random() * MAP_H;
-    } else if (side === 1) {
-      x = MAP_W + 12;
-      y = Math.random() * MAP_H;
-    } else if (side === 2) {
-      x = Math.random() * MAP_W;
-      y = -28;
-    } else {
-      x = Math.random() * MAP_W;
-      y = MAP_H + 12;
-    }
-    bearRef.current = {
-      x,
-      y,
-      dir: x < MAP_W / 2 ? 1 : -1,
-      speed: 0.04 + Math.random() * 0.012,
-      active: true,
-      moving: false,
-    };
-    bearEatRef.current = 0;
   };
 
   const getHeldDirection = () => {
@@ -1042,6 +980,15 @@ export default function LookoutGame() {
               if (p && p.id) rem.set(p.id, p);
             }
             remotePlayersRef.current = rem;
+            if (msg.bear) {
+              bearRef.current = {
+                x: msg.bear.x ?? bearRef.current.x,
+                y: msg.bear.y ?? bearRef.current.y,
+                dir: msg.bear.dir ?? 1,
+                active: !!msg.bear.active,
+                moving: !!msg.bear.moving,
+              };
+            }
             // send current state immediately
             ws.send(
               JSON.stringify({
@@ -1059,6 +1006,14 @@ export default function LookoutGame() {
             remotePlayersRef.current.set(msg.player.id, msg.player);
           } else if (msg.type === 'leave' && msg.id) {
             remotePlayersRef.current.delete(msg.id);
+          } else if (msg.type === 'bear' && msg.bear) {
+            bearRef.current = {
+              x: msg.bear.x ?? bearRef.current.x,
+              y: msg.bear.y ?? bearRef.current.y,
+              dir: msg.bear.dir ?? 1,
+              active: !!msg.bear.active,
+              moving: !!msg.bear.moving,
+            };
           }
         } catch {
           // ignore
@@ -1227,51 +1182,10 @@ export default function LookoutGame() {
         }
       }
 
-      // bear: spawn randomly within a minute after 30s of activity
-      if (phaseRef.current !== 'dead') {
-        const activeFor = activityStartRef.current === null ? 0 : time - activityStartRef.current;
-        if (!bearRef.current.active && nextBearSpawnRef.current === 0 && activeFor >= 15000) {
-          nextBearSpawnRef.current = time + Math.random() * 30000; // within 30s after 15s of activity
-        }
-        if (
-          !bearRef.current.active &&
-          nextBearSpawnRef.current > 0 &&
-          time >= nextBearSpawnRef.current
-        ) {
-          spawnBear();
-          nextBearSpawnRef.current = -1; // only once per round
-        }
-      }
+      // shared bear (server-synced): local only handles eat/death effect
       const bear = bearRef.current;
       if (bear.active && phaseRef.current !== 'dead') {
         const player = visualRef.current;
-        // chase player, but respect collisions (same as player + ladder blocked)
-        const dx = player.x - bear.x;
-        const dy = player.y - bear.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (Math.abs(dx) > 1) bear.dir = dx > 0 ? 1 : -1;
-
-        let moved = false;
-        if (dist > 1) {
-          const step = Math.min(bear.speed * dt, dist);
-          const mx = (dx / dist) * step;
-          const my = (dy / dist) * step;
-
-          // try axes separately so bear can slide along walls
-          const tryX = bear.x + mx;
-          if (!isBearBlocked(tryX, bear.y)) {
-            bear.x = tryX;
-            moved = true;
-          }
-          const tryY = bear.y + my;
-          if (!isBearBlocked(bear.x, tryY)) {
-            bear.y = tryY;
-            moved = true;
-          }
-        }
-        bear.moving = moved;
-
-        // contact / eating (overlaps player)
         const touching = Math.abs(player.x - bear.x) < 12 && Math.abs(player.y - bear.y) < 12;
         if (touching && phaseRef.current === 'play') {
           bearEatRef.current = Math.min(2, bearEatRef.current + dt / 1000);
@@ -1282,10 +1196,9 @@ export default function LookoutGame() {
         } else {
           bearEatRef.current = Math.max(0, bearEatRef.current - dt / 900);
         }
-      } else if (phaseRef.current === 'dead') {
+      } else {
         // let vignette fade
         bearEatRef.current = Math.max(0, bearEatRef.current - dt / 800);
-        bearRef.current.moving = false;
       }
 
       // send multiplayer state (throttled)
@@ -1317,7 +1230,6 @@ export default function LookoutGame() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       startAudio();
-      if (activityStartRef.current === null) activityStartRef.current = performance.now();
       if (phaseRef.current === 'dead') {
         e.preventDefault();
         resetGame();
@@ -1344,7 +1256,6 @@ export default function LookoutGame() {
 
   const pressDir = (dir: number) => {
     startAudio();
-    if (activityStartRef.current === null) activityStartRef.current = performance.now();
     if (phaseRef.current === 'dead') {
       resetGame();
       return;
