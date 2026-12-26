@@ -649,15 +649,46 @@ function drawShootingStar(
   const x = Math.round(star.x);
   const y = Math.round(star.y);
   const tailDir = star.vx >= 0 ? -1 : 1;
-  // tail
-  ctx.fillStyle = 'rgba(255, 244, 214, 0.35)';
-  ctx.fillRect(x + tailDir * 10, y - 1, 4, 1);
-  ctx.fillStyle = 'rgba(255, 236, 180, 0.6)';
-  ctx.fillRect(x + tailDir * 5, y, 5, 1);
-  ctx.fillStyle = 'rgba(255, 248, 220, 0.85)';
-  ctx.fillRect(x + tailDir * 2, y, 3, 1);
+  const t = Math.max(0, Math.min(1, star.life));
+
+  // long trailing streak
+  for (let i = 0; i < 18; i++) {
+    const px = x + tailDir * (2 + i * 2);
+    const py = y - Math.round(i * 0.25);
+    const a = (1 - i / 18) * 0.55 * t;
+    if (a <= 0) continue;
+    ctx.fillStyle = `rgba(255, 244, 214, ${a.toFixed(3)})`;
+    ctx.fillRect(px, py, 2, 1);
+  }
+
+  // warm core trail
+  for (let i = 0; i < 10; i++) {
+    const px = x + tailDir * (1 + i * 2);
+    const py = y - Math.round(i * 0.18);
+    const a = (1 - i / 10) * 0.8 * t;
+    ctx.fillStyle =
+      i < 3 ? `rgba(255, 255, 245, ${a.toFixed(3)})` : `rgba(255, 226, 150, ${a.toFixed(3)})`;
+    ctx.fillRect(px, py, 2, 1);
+  }
+
+  // sparkle specks
+  const sparkles = [
+    [tailDir * 7, -2, 0.9],
+    [tailDir * 13, -3, 0.6],
+    [tailDir * 17, -4, 0.35],
+    [tailDir * 5, 1, 0.5],
+    [tailDir * 11, 0, 0.35],
+  ];
+  for (const [sx, sy, sa] of sparkles) {
+    ctx.fillStyle = `rgba(255, 252, 235, ${(sa * t).toFixed(3)})`;
+    ctx.fillRect(x + sx, y + sy, 1, 1);
+  }
+
+  // head glow
+  ctx.fillStyle = `rgba(255, 244, 200, ${(0.35 * t).toFixed(3)})`;
+  ctx.fillRect(x - 1, y - 1, 4, 4);
   // head
-  ctx.fillStyle = '#fff8dc';
+  ctx.fillStyle = '#fffbe8';
   ctx.fillRect(x, y, 2, 2);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(x, y, 1, 1);
@@ -1371,9 +1402,9 @@ export default function LookoutGame() {
         const fromLeft = Math.random() < 0.5;
         starRef.current = {
           x: fromLeft ? -10 : MAP_W + 10,
-          y: 8 + Math.random() * 18,
-          vx: (fromLeft ? 1 : -1) * (0.16 + Math.random() * 0.05),
-          vy: 0.03 + Math.random() * 0.02,
+          y: 10 + Math.random() * 16,
+          vx: (fromLeft ? 1 : -1) * (0.19 + Math.random() * 0.06),
+          vy: 0.035 + Math.random() * 0.02,
           life: 1,
           active: true,
         };
@@ -1382,8 +1413,8 @@ export default function LookoutGame() {
       if (star.active) {
         star.x += star.vx * dt;
         star.y += star.vy * dt;
-        star.life -= dt * 0.0006;
-        if (star.life <= 0 || star.x < -40 || star.x > MAP_W + 40 || star.y > 90) {
+        star.life -= dt * 0.00045;
+        if (star.life <= 0 || star.x < -50 || star.x > MAP_W + 50 || star.y > 100) {
           star.active = false;
         }
       }
