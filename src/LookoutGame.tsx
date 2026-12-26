@@ -678,35 +678,35 @@ function drawHawk(
 
   // body
   ctx.fillStyle = '#5a4638';
-  ctx.fillRect(-7, -1, 12, 3);
+  ctx.fillRect(-8, -1, 14, 3);
   ctx.fillStyle = '#7a6252';
-  ctx.fillRect(-5, -1, 7, 2);
+  ctx.fillRect(-5, -1, 8, 2);
 
   // head
   ctx.fillStyle = '#d8d0c0';
-  ctx.fillRect(4, -2, 3, 3);
+  ctx.fillRect(5, -2, 3, 3);
   // beak
   ctx.fillStyle = '#d8a040';
-  ctx.fillRect(7, -1, 2, 1);
+  ctx.fillRect(8, -1, 2, 1);
   // eye
   ctx.fillStyle = '#1a1a18';
-  ctx.fillRect(5, -1, 1, 1);
+  ctx.fillRect(6, -1, 1, 1);
 
   // tail
   ctx.fillStyle = '#4a3a30';
-  ctx.fillRect(-9, -1, 3, 2);
-  ctx.fillRect(-10, wingUp ? -2 : 0, 2, 1);
+  ctx.fillRect(-11, -1, 4, 2);
+  ctx.fillRect(-12, wingUp ? -2 : 0, 2, 1);
 
   // wings
   ctx.fillStyle = '#6a5648';
   if (wingUp) {
-    ctx.fillRect(-3, -5, 6, 2);
-    ctx.fillRect(-1, -7, 3, 2);
-    ctx.fillRect(-4, -4, 1, 1);
+    ctx.fillRect(-4, -5, 8, 2);
+    ctx.fillRect(-2, -7, 4, 2);
+    ctx.fillRect(-5, -4, 2, 1);
   } else {
-    ctx.fillRect(-3, 2, 6, 2);
-    ctx.fillRect(-1, 4, 3, 2);
-    ctx.fillRect(-4, 2, 1, 1);
+    ctx.fillRect(-4, 2, 8, 2);
+    ctx.fillRect(-2, 4, 4, 2);
+    ctx.fillRect(-5, 2, 2, 1);
   }
 
   ctx.restore();
@@ -1341,12 +1341,13 @@ export default function LookoutGame() {
         const py = visualRef.current.y / TILE;
         if (py <= 20 && py > 5) {
           hawkTriggeredRef.current = true;
+          const camX = Math.max(0, Math.min(visualRef.current.x - VW / 2 + TILE / 2, MAP_W - VW));
           const fromLeft = Math.random() < 0.5;
           hawkRef.current = {
-            x: fromLeft ? -30 : MAP_W + 30,
-            y: visualRef.current.y - 18,
+            x: fromLeft ? camX - 24 : camX + VW + 24,
+            y: visualRef.current.y - 28,
             dir: fromLeft ? 1 : -1,
-            speed: 0.08 + Math.random() * 0.03,
+            speed: 0.045 + Math.random() * 0.015,
             active: true,
             flap: 0,
           };
