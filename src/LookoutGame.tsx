@@ -67,6 +67,7 @@ const LOOKOUT_WS_URL =
       : 'wss://api.thelookout.dev/lookout-ws');
 
 const PLAYER_COLORS = ['#2f6f8f', '#d08a4a', '#7a5fa8', '#3f8f6a', '#c85a6a'];
+const DEFAULT_PLAYER_COLOR = PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)];
 
 type RemotePlayer = {
   id: string;
@@ -884,9 +885,7 @@ export default function LookoutGame() {
   const bearRef = useRef<Bear>({x: -32, y: 35 * TILE, dir: 1, active: false, moving: false});
   const bearEatRef = useRef(0); // seconds of contact, 0..2
   const myIdRef = useRef<string | null>(null);
-  const myColorRef = useRef<string>(
-    PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]
-  );
+  const myColorRef = useRef<string>(DEFAULT_PLAYER_COLOR);
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const lastSendRef = useRef(0);
