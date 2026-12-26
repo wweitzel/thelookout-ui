@@ -271,12 +271,15 @@ function drawPlayer(
     ctx.fillStyle = '#1e2a38';
     ctx.fillRect(px + 10, py + 8, 5, 2);
     // X eyes
-    ctx.fillStyle = '#3a1010';
-    ctx.fillRect(px + 11, py + 10, 1, 1);
-    ctx.fillRect(px + 13, py + 10, 1, 1);
-    ctx.fillRect(px + 12, py + 11, 1, 1);
-    ctx.fillRect(px + 11, py + 12, 1, 1);
-    ctx.fillRect(px + 13, py + 12, 1, 1);
+    ctx.fillStyle = '#2a0a0a';
+    // left X
+    ctx.fillRect(px + 11, py + 9, 1, 1);
+    ctx.fillRect(px + 12, py + 10, 1, 1);
+    ctx.fillRect(px + 11, py + 11, 1, 1);
+    // right X
+    ctx.fillRect(px + 13, py + 9, 1, 1);
+    ctx.fillRect(px + 12, py + 10, 1, 1);
+    ctx.fillRect(px + 13, py + 11, 1, 1);
     // legs
     ctx.fillStyle = '#2e3a4a';
     ctx.fillRect(px + 0, py + 12, 4, 2);
