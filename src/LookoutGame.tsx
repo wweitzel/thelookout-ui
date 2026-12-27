@@ -1137,6 +1137,7 @@ export default function LookoutGame() {
   const breathRef = useRef<BreathPuff[]>([]);
   const breathTimerRef = useRef(0);
   const npcBreathTimerRef = useRef(600);
+  const remoteBreathTimersRef = useRef<Map<string, number>>(new Map());
   const myIdRef = useRef<string | null>(null);
   const myColorRef = useRef<string>(DEFAULT_PLAYER_COLOR);
   const remotePlayersRef = useRef<Map<string, RemotePlayer>>(new Map());
@@ -1162,6 +1163,7 @@ export default function LookoutGame() {
     breathRef.current = [];
     breathTimerRef.current = 0;
     npcBreathTimerRef.current = 600;
+    remoteBreathTimersRef.current.clear();
     bloodStainsRef.current = [];
   };
 
@@ -1411,6 +1413,7 @@ export default function LookoutGame() {
             remotePlayersRef.current.set(msg.player.id, msg.player);
           } else if (msg.type === 'leave' && msg.id) {
             remotePlayersRef.current.delete(msg.id);
+            remoteBreathTimersRef.current.delete(msg.id);
           } else if (msg.type === 'bear' && msg.bear) {
             bearRef.current = {
               x: msg.bear.x ?? bearRef.current.x,
@@ -1740,7 +1743,24 @@ export default function LookoutGame() {
             sparkle: i === 0 && Math.random() < 0.6,
           });
         }
-        if (breath.length > 40) breath.splice(0, breath.length - 40);
+        if (breath.length > 80) breath.splice(0, breath.length - 80);
+      };
+      const mouthOffset = (dir: number) => {
+        let ox = 8;
+        let oy = 7;
+        let vx = (Math.random() - 0.5) * 0.004;
+        let vy = -0.008;
+        if (dir === 1) {
+          ox = 10;
+          vx = 0.006;
+        } else if (dir === 3) {
+          ox = 6;
+          vx = -0.006;
+        } else if (dir === 2) {
+          oy = 5;
+          vy = -0.009;
+        }
+        return {ox, oy, vx, vy};
       };
 
       // only cold up at the summit; stop immediately once heading back down
@@ -1755,22 +1775,8 @@ export default function LookoutGame() {
         if (breathTimerRef.current <= 0) {
           breathTimerRef.current = 1000 + Math.random() * 300;
           const v = visualRef.current;
-          const dir = dirRef.current;
-          let ox = 8;
-          let oy = 7;
-          let vx = (Math.random() - 0.5) * 0.004;
-          let vy = -0.008;
-          if (dir === 1) {
-            ox = 10;
-            vx = 0.006;
-          } else if (dir === 3) {
-            ox = 6;
-            vx = -0.006;
-          } else if (dir === 2) {
-            oy = 5;
-            vy = -0.009;
-          }
-          emitBreath(v.x, v.y, ox, oy, vx, vy);
+          const m = mouthOffset(dirRef.current);
+          emitBreath(v.x, v.y, m.ox, m.oy, m.vx, m.vy);
         }
 
         npcBreathTimerRef.current -= dt;
@@ -1781,6 +1787,30 @@ export default function LookoutGame() {
           const toward = visualRef.current.x < npcX ? -1 : 1;
           emitBreath(npcX, npcY, 7, 8, toward * 0.004, -0.008);
         }
+      }
+
+      // remote players breathe too when they're up at the summit
+      const remoteTimers = remoteBreathTimersRef.current;
+      const summitIds = new Set<string>();
+      for (const rp of remotePlayersRef.current.values()) {
+        if (rp.id === myIdRef.current) continue;
+        if (rp.phase === 'dead' || rp.y > 6 * TILE) {
+          remoteTimers.delete(rp.id);
+          continue;
+        }
+        summitIds.add(rp.id);
+        let timer = remoteTimers.get(rp.id) ?? 400 + Math.random() * 700;
+        timer -= dt;
+        if (timer <= 0) {
+          remoteTimers.set(rp.id, 1000 + Math.random() * 300);
+          const m = mouthOffset(rp.dir);
+          emitBreath(rp.x, rp.y, m.ox, m.oy, m.vx, m.vy);
+        } else {
+          remoteTimers.set(rp.id, timer);
+        }
+      }
+      for (const id of remoteTimers.keys()) {
+        if (!summitIds.has(id)) remoteTimers.delete(id);
       }
 
       for (let i = breath.length - 1; i >= 0; i--) {
